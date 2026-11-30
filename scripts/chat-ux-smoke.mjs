@@ -133,18 +133,17 @@ async function testPhoneRoutes(width) {
 }
 
 try {
-  await testPhoneRoutes(320)
-  await testPhoneRoutes(390)
   const desktop = await browser.newContext({ viewport: { width: 1280, height: 820 } })
   const data = await fixture(desktop)
   const page = await desktop.newPage()
   await page.goto(web + '/')
-  await page.getByRole('heading', { level: 1, name: 'Group chat for making plans' }).waitFor()
+  await page.getByRole('heading', { level: 1, name: 'The AI powered group chat' }).waitFor()
   assert.equal(await page.locator('main').count(), 1)
   assert.equal(await page.locator('html').getAttribute('data-dark'), '1')
   assert.equal(await page.getByRole('link', { name: 'Try the demo' }).getAttribute('href'), '/demo')
   await page.getByRole("region", { name: "Create your Bubble account" }).waitFor()
   await page.getByRole('link', { name: 'Continue', exact: true }).click()
+  await page.waitForURL("**/sign-in")
   await page.getByLabel('Phone', { exact: true }).fill('5550100000')
   await page.getByLabel('Password', { exact: true }).fill('test-fixture')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
@@ -244,7 +243,7 @@ try {
   const mobileData = await fixture(mobile, true)
   const phone = await mobile.newPage()
   await phone.goto(web + '/')
-  await phone.getByRole('heading', { level: 1, name: 'Group chat for making plans' }).waitFor()
+  await phone.getByRole('heading', { level: 1, name: 'The AI powered group chat' }).waitFor()
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
   await phone.getByRole('link', { name: 'Open Chats', exact: true }).click()
   await phone.getByLabel('Message history').getByText('See you there!').waitFor()
@@ -270,6 +269,8 @@ try {
   await phone.getByRole('combobox', { name: 'Group' }).selectOption('3')
   await phone.getByRole('button', { name: 'Mia: Quick note about snacks' }).waitFor()
   await mobile.close()
+  await testPhoneRoutes(320)
+  await testPhoneRoutes(390)
   console.log('Chat UX passed at desktop and mobile: chronology, accessible collapse, reply cancel/send/reload, audience, private delivery/404, compact spacing, and Reply placement.')
 } finally {
   await browser.close()

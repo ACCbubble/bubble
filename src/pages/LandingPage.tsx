@@ -40,8 +40,7 @@ export function LandingPage({ darkMode = true }: { darkMode?: boolean }) {
       <main className="bubble-landing__wrap">
         <div className="bubble-landing__intro">
           <div className="bubble-landing__copy">
-            <h1>Group chat for making plans</h1>
-            <p>Make a plan with friends, take a vote, and keep the details in the same chat.</p>
+            <h1>The AI powered group chat</h1>
             <div className="bubble-landing__actions">
               {signedIn === true
                 ? <Link className="bubble-landing__button bubble-landing__button--primary" to="/event">Open Chats</Link>
@@ -56,7 +55,6 @@ export function LandingPage({ darkMode = true }: { darkMode?: boolean }) {
           <figure className="bubble-landing__example">
             <figcaption className="bubble-landing__example-heading">
               <strong>Saturday picnic</strong>
-              <span>Example chat</span>
             </figcaption>
             <div className="bubble-landing__transcript">
               <div className="bubble-landing__message">
