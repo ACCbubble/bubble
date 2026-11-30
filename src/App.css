@@ -137,3 +137,39 @@ html[data-dark="1"] .account-card { --account-border: #334155; --account-muted: 
 html[data-dark="1"] .account-card .account-error { color: #fca5a5; }
 .account-card a { color: #1d4ed8; text-decoration: underline; text-underline-offset: 3px; }
 html[data-dark="1"] .account-card a { color: #93c5fd; }
+
+.page { min-width: 0; overflow-wrap: anywhere; }
+.page :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+.account-card input { min-height: 44px; font-size: 16px !important; }
+.account-card form button { min-height: 44px; }
+.demo-join { flex: none; padding: 10px 12px; border: 1px solid currentColor; border-radius: 8px; font-size: 13px; white-space: nowrap; }
+.demo-top { flex-wrap: wrap; }
+.event-select-wrap { max-width: 100%; }
+.event-select-wrap select { max-width: 100%; }
+
+@media (max-width: 899px) {
+  .demo-shell { position: relative !important; inset: auto !important; transform: none !important; min-height: 100dvh; padding: 12px !important; }
+  .demo-panels { flex-direction: column; }
+  .demo-roundtable, .demo-chat { flex: none !important; width: 100%; min-width: 0 !important; }
+  .demo-chat { min-height: 300px !important; }
+  .demo-ring { flex: none !important; min-height: min(65vw, 340px) !important; margin-top: 0 !important; }
+  .legacy-roundtable { flex-direction: column; height: auto !important; overflow: visible !important; }
+  .legacy-ring-panel { padding: 8px 0 !important; }
+  .legacy-ring-scale { overflow: clip; }
+  .legacy-group-form { flex-wrap: wrap; justify-content: center; }
+  .legacy-ring-chat { min-height: 260px; border-left: none !important; }
+  .event-top { position: relative; }
+  .event-invite-anchor { position: static !important; }
+  .event-invite-panel { width: min(240px, 100% - 8px) !important; left: 4px !important; }
+  .event-roundtable { min-width: 0; overflow-y: auto !important; }
+  .event-ring { flex-shrink: 0 !important; min-height: min(55vw, 260px) !important; margin-top: 0 !important; }
+  .event-mobile-switch button { min-height: 40px; }
+}
+@media (max-width: 420px) {
+  .page { padding-inline: 12px; }
+  .account-card { padding: 20px; }
+  .event-stats { gap: 6px; }
+  .event-stats span { font-size: 12px !important; }
+  .event-top { gap: 6px !important; }
+  .demo-top > div { margin-left: 0 !important; }
+}

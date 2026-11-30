@@ -33,7 +33,7 @@ async function fixture(mode, options) {
         auth.push({ pathname, body: req.postDataJSON() })
         if (registrationFails) return json({ error: 'Phone is already registered' }, 409)
         if (pathname.endsWith('demo-signup')) session = 'active'
-        return json({ ok: true })
+        return json(pathname.endsWith('demo-signup') ? { groupId: 3, eventId: 5 } : { ok: true })
       case '/auth/login': session = 'active'; auth.push({ pathname, body: req.postDataJSON() }); return json({ ok: true })
       case '/emoji-types':
       case '/groups':
@@ -95,13 +95,15 @@ try {
 
   const demo = await fixture('anonymous')
   const demoPage = await demo.context.newPage()
-  await demoPage.goto(web + '/demosignup')
-  await demoPage.waitForURL('**/?join=demo#create-account')
+  await demoPage.goto(web + '/?join=demo#create-account')
+  await demoPage.waitForURL('**/demosignup')
+  assert.equal(await demoPage.getByRole('heading', { name: 'Group chat for making plans' }).count(), 0)
   const demoAccount = demoPage.getByRole('region', { name: 'Create an account to join the demo' })
   await fill(demoAccount)
   await demoAccount.getByRole('button', { name: 'Create account', exact: true }).click()
   await demoPage.waitForURL('**/event')
   assert.deepEqual(demo.auth.map(call => call.pathname), ['/auth/demo-signup'])
+  assert.equal(await demoPage.evaluate(() => localStorage.getItem('bubble_eventId')), '5')
   await demo.context.close()
 
   console.log('Landing auth passed: anonymous, signed in, expired session, errors, legacy signup, demo signup, account menu, and mobile.')

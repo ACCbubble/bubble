@@ -19,6 +19,13 @@ const ORBIT_RADIUS = 215
 const CONTAINER = 500
 
 export function RoundTablePage() {
+  const [ringSize, setRingSize] = useState(() => Math.max(210, Math.min(CONTAINER, window.innerWidth - 56)))
+  useEffect(() => {
+    const resize = () => setRingSize(Math.max(210, Math.min(CONTAINER, window.innerWidth - 56)))
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+  const zoom = ringSize / CONTAINER
   const [me, setMe] = useState<Me | null>(null)
   const [groups, setGroups] = useState<Group[]>([])
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null)
@@ -108,13 +115,13 @@ export function RoundTablePage() {
   const activeEmojiType = activeEmoji ? emojiMap[activeEmoji.emojiId] : null
 
   return (
-    <div style={{ display: 'flex', height: 'calc(100vh - 60px)', overflow: 'hidden' }}>
+    <div className="legacy-roundtable" style={{ display: 'flex', height: 'calc(100dvh - 100px)', overflow: 'hidden' }}>
 
       {/* Round table side */}
-      <div style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <div className="legacy-ring-panel" style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
 
         {/* Group selector + create */}
-        <div style={{ marginBottom: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+        <div className="legacy-group-form" style={{ marginBottom: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
           <select
             value={selectedGroup?.id ?? ''}
             onChange={e => { const g = groups.find(g => g.id === Number(e.target.value)); if (g) setSelectedGroup(g) }}
@@ -137,7 +144,8 @@ export function RoundTablePage() {
         {!selectedGroup ? (
           <p style={{ color: '#94a3b8' }}>Select a group</p>
         ) : (
-          <div style={{ position: 'relative', width: CONTAINER, height: CONTAINER }}>
+          <div className="legacy-ring-scale" style={{ width: ringSize, height: ringSize }}>
+          <div style={{ position: 'relative', width: CONTAINER, height: CONTAINER, transform: `scale(${zoom})`, transformOrigin: 'top left' }}>
 
             {/* Gradient ring */}
             <div style={{
@@ -228,11 +236,12 @@ export function RoundTablePage() {
               )
             })}
           </div>
+        </div>
         )}
       </div>
 
       {/* Chat side */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', borderLeft: '1px solid #e2e8f0', minWidth: 0 }}>
+      <div className="legacy-ring-chat" style={{ flex: 1, display: 'flex', flexDirection: 'column', borderLeft: '1px solid #e2e8f0', minWidth: 0 }}>
         <div style={{ padding: '14px 20px', borderBottom: '1px solid #e2e8f0', fontWeight: 700, fontSize: 15 }}>
           {selectedGroup ? `# ${selectedGroup.name}` : 'Select a group'}
         </div>

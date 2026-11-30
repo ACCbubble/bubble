@@ -411,7 +411,7 @@ export function EventStats({
           zIndex: 20,
           display: 'flex',
           alignItems: 'center',
-          gap: 6,
+          gap: 6, flexWrap: 'wrap', width: 'max-content', maxWidth: '100%',
         }}>
           {hovItem.members.map(m => (
             <AvatarBadge key={m.userId} member={m} dotColor={hovItem.dotColor} />
@@ -419,7 +419,7 @@ export function EventStats({
         </div>
       )}
 
-      <div className="flex items-center justify-center gap-5 py-2">
+      <div className="event-stats flex flex-wrap items-center justify-center gap-5 py-2">
         {items.map((item, i) => (
           <>
             {i > 0 && <div key={`sep-${i}`} style={{ width: 1, height: 14, background: '#e5e7eb' }} />}
@@ -776,7 +776,7 @@ function InvitePanel({ groupId, darkMode, onClose, onInvited }: {
   }
 
   return (
-    <div style={{
+    <div className="event-invite-panel" style={{
       position: 'absolute', top: 'calc(100% + 8px)', left: 0,
       background: c.panelBg, border: `1px solid ${c.border}`,
       borderRadius: 14, padding: '16px',
@@ -1167,7 +1167,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
   const c = th(darkMode)
 
   return (
-    <div style={{
+    <div className="event-shell" style={{
       position: 'fixed', top: 52, bottom: 0,
       left: '50%', transform: 'translateX(-50%)',
       width: '100%', maxWidth: 1380,
@@ -1180,17 +1180,18 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
     }}>
 
       {/* Top header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 4px', flexShrink: 0 }}>
-        <div style={{ fontSize: 22, fontWeight: 700, color: c.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>
+      <div className="event-top" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 4px', flexShrink: 0 }}>
+        <div style={{ fontSize: 22, fontWeight: 700, color: c.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240, minWidth: 0 }}>
           {activity ?? selectedEvent?.name ?? (selectedGroup ? '—' : 'No group')}
         </div>
 
         {/* Invite button with panel */}
         {selectedGroup && (
-          <div ref={inviteRef} style={{ position: 'relative' }}>
+          <div className="event-invite-anchor" ref={inviteRef} style={{ position: 'relative' }}>
             <button
               type="button"
               title="Invite members"
+              aria-label="Invite members"
               onClick={() => setShowInvite(v => !v)}
               style={{
                 height: 36, width: 36, borderRadius: '50%',
@@ -1219,13 +1220,14 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
 
       {/* Small-screen tab strip */}
       {isSmall && (
-        <div style={{
+        <div className="event-mobile-switch" style={{
           display: 'flex', flexShrink: 0,
           background: c.muted, borderRadius: 12, padding: 4, gap: 4,
         }}>
           {(['roundtable', 'chat'] as const).map(view => (
             <button
               key={view}
+              aria-pressed={smallView === view}
               onClick={() => setSmallView(view)}
               style={{
                 flex: 1, padding: '7px 0', borderRadius: 9, border: 'none',
@@ -1246,7 +1248,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 16, minHeight: 0, flex: 1 }}>
 
       {/* ── Left — Round Table ── */}
-      {(!isSmall || smallView === 'roundtable') && <div style={{
+      {(!isSmall || smallView === 'roundtable') && <div className="event-roundtable" style={{
         flex: isSmall ? '1' : '0 0 clamp(380px, 46%, 660px)',
         background: c.panelBg,
         borderRadius: 24, padding: '14px 16px 12px',
@@ -1259,7 +1261,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
         {/* Group + Event selectors */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
           {/* Group selector */}
-          <div style={{ position: 'relative' }}>
+          <div className="event-select-wrap" style={{ position: 'relative' }}>
             <select
               style={{
                 appearance: 'none', paddingLeft: 12, paddingRight: 28, paddingTop: 6, paddingBottom: 6,
@@ -1282,7 +1284,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
 
           {/* Event selector — only shown if group is selected */}
           {selectedGroup && (
-            <div style={{ position: 'relative' }}>
+            <div className="event-select-wrap" style={{ position: 'relative' }}>
               <select
                 style={{
                   appearance: 'none', paddingLeft: 12, paddingRight: 28, paddingTop: 6, paddingBottom: 6,
@@ -1306,7 +1308,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
         </div>
 
         {/* Donut Ring */}
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0, overflow: 'hidden', marginTop: -10 }}>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0, overflow: 'hidden', marginTop: -10 }} className="event-ring">
           <DonutRing
             members={members}
             emojiMap={emojiMap}
@@ -1404,7 +1406,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
 
         {/* ── New Event form ── */}
         {currentView === 'suggest' && (
-          <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', padding: '28px 32px', gap: 20 }}>
+          <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', padding: isSmall ? '14px 12px' : '28px 32px', gap: 20 }}>
 
             {/* ── New Group ── */}
             <div style={{ borderRadius: 14, border: `1px solid ${c.border}`, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1415,7 +1417,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
                   onChange={e => setNewGroupName(e.target.value)}
                   placeholder="e.g. College Friends"
                   onKeyDown={e => e.key === 'Enter' && handleCreateGroup()}
-                  style={{ flex: 1, borderRadius: 8, border: `1.5px solid ${c.border}`, padding: '8px 12px', fontSize: 13, color: c.text, outline: 'none', background: c.inputBg }}
+                  style={{ flex: 1, minWidth: 0, borderRadius: 8, border: `1.5px solid ${c.border}`, padding: '8px 12px', fontSize: 13, color: c.text, outline: 'none', background: c.inputBg }}
                   onFocus={e => (e.target.style.borderColor = '#93c5fd')}
                   onBlur={e => (e.target.style.borderColor = c.border)}
                 />
