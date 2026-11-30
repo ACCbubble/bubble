@@ -195,7 +195,7 @@ export function DemoPage() {
 
           {/* Event Details */}
           <div style={{ marginTop: 4, padding: '0 4px' }}>
-            <EventDetails event={event} onEdit={() => {}} darkMode={darkMode} />
+            <EventDetails event={event} darkMode={darkMode} />
           </div>
         </div>
 

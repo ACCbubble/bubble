@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { apiGet, apiPatch, apiPost } from '../api'
-import { canReply, replyParent, replySummary, type ChatMessage } from '../lib/replies'
+import { apiGet, apiPost } from '../api'
+import { canReply, chronological, peerForPrivateMessage, replyParent, visibleTo, type ChatMessage } from '../lib/replies'
+import { useGroupPeople } from '../lib/useGroupPeople'
+import { ChatComposer } from '../components/ChatComposer'
+import { ChatEntry } from '../components/ChatEntry'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL as string
 
@@ -15,12 +18,16 @@ export interface Event {
 export interface EmojiType { id: number; name: string; emoji: string }
 export interface RtEmoji { emojiId: number; score: number; topQuotes: string[] }
 export interface RtMember { userId: number; name: string; emojis: RtEmoji[] }
-export interface Roundtable { members: RtMember[] }
+export interface Roundtable {
+  members: RtMember[]
+  promotedMessages?: { id: number; senderId: number; senderName: string; content: string }[]
+}
 export interface PollOption { id: number; optionText: string | null; voteCount: number; percentage: number; selectedByViewer: boolean }
 export interface Poll { id: number; question: string | null; options: PollOption[]; isActive: boolean; allowsMultiple: boolean; allowsSuggestions: boolean; totalVoters: number; viewerVoteOptionIds: number[] }
 export interface Message extends ChatMessage { poll?: Poll }
-interface FeedMessage extends Message { relevanceScore: number }
-interface UserAttribute { key: string; score: number }
+interface PlannerItem { key: string; label: string; status: 'open' | 'resolved'; value: string | null }
+interface PlannerHint { openAtMessageId?: number | null; items?: PlannerItem[] }
+interface TimelineState { eventId: number; messages: Message[] }
 
 export type Status = 'coming' | 'not-responded' | 'not-coming'
 
@@ -439,7 +446,7 @@ export function EventStats({
 
 // ─── Event Details ────────────────────────────────────────────────────────────
 
-export function EventDetails({ event, darkMode }: { event: Event | null; onEdit?: (field: string, value: string) => void; darkMode: boolean }) {
+export function EventDetails({ event, darkMode }: { event: Event | null; darkMode: boolean }) {
   const c = th(darkMode)
 
   const formatted = event?.eventTime
@@ -457,19 +464,19 @@ export function EventDetails({ event, darkMode }: { event: Event | null; onEdit?
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
         <span style={{ flexShrink: 0, color: c.textSub, marginTop: 1 }}>📍</span>
         <span style={{ ...fieldText, cursor: 'default' }}>
-          {event?.location ?? <span style={placeholder}>Location decided by poll</span>}
+          {event?.location ?? <span style={placeholder}>Location not decided yet</span>}
         </span>
       </div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
         <span style={{ flexShrink: 0, color: c.textSub, marginTop: 1 }}>🕐</span>
         <span style={{ ...fieldText, cursor: 'default' }}>
-          {formatted ?? <span style={placeholder}>Date & time decided by poll</span>}
+          {formatted ?? <span style={placeholder}>Date and time not decided yet</span>}
         </span>
       </div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
         <span style={{ flexShrink: 0, color: c.textSub, marginTop: 1 }}>📄</span>
         <span style={{ ...fieldText, lineHeight: 1.5, cursor: 'default' }}>
-          {event?.description ?? <span style={placeholder}>Description decided by poll</span>}
+          {event?.description ?? <span style={placeholder}>Description not decided yet</span>}
         </span>
       </div>
     </div>
@@ -719,24 +726,11 @@ export function getMemberStatus(
   return 'not-responded'
 }
 
-function memberRelevance(m: RtMember, emojiMap: Record<number, EmojiType>, attrs: Record<string, number>): number {
-  let score = 0
-  for (const e of m.emojis) {
-    const name = emojiMap[e.emojiId]?.name
-    if (!name) continue
-    const rel = name === 'needs_ride' ? (attrs['has_car'] ?? 0)
-              : name === 'bringing_food' ? (attrs['has_dietary_restriction'] ?? 0)
-              : name === 'coming' ? 1.0 : 0.5
-    score += rel * e.score
-  }
-  return score
-}
-
-const RELEVANCE_THRESHOLD = 0.05
-
 // ─── Invite Panel ─────────────────────────────────────────────────────────────
 
-function InvitePanel({ groupId, darkMode, onClose }: { groupId: number; darkMode: boolean; onClose: () => void }) {
+function InvitePanel({ groupId, darkMode, onClose, onInvited }: {
+  groupId: number; darkMode: boolean; onClose: () => void; onInvited: () => void
+}) {
   const c = th(darkMode)
   const [phone, setPhone] = useState('')
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null)
@@ -750,6 +744,7 @@ function InvitePanel({ groupId, darkMode, onClose }: { groupId: number; darkMode
       const res = await apiPost<{ user: { name: string } }>(`/groups/${groupId}/invite`, { phone })
       setStatus({ ok: true, msg: `${res.user.name} added to group!` })
       setPhone('')
+      onInvited()
     } catch (err) {
       setStatus({ ok: false, msg: err instanceof Error ? err.message : 'Failed to add user' })
     }
@@ -808,22 +803,31 @@ export function EventPage() {
   const [events, setEvents] = useState<Event[]>([])
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
   const [emojiMap, setEmojiMap] = useState<Record<number, EmojiType>>({})
-  const [roundtable, setRoundtable] = useState<Roundtable>({ members: [] })
-  const [messages, setMessages] = useState<Message[]>([])
-  const [feedMessages, setFeedMessages] = useState<FeedMessage[]>([])
-  const [userAttrs, setUserAttrs] = useState<Record<string, number>>({})
-  const [draft, setDraft] = useState<{ eventId: number; text: string; reply?: Message } | null>(null)
-  const eventId = selectedEvent?.id
+  const [roundtableState, setRoundtable] = useState<{ eventId: number; value: Roundtable }>()
+  const [timeline, setTimeline] = useState<TimelineState>()
+  const [timelineError, setTimelineError] = useState<number>()
+  const [planner, setPlanner] = useState<{ eventId: number; value?: PlannerHint }>()
+  const [draft, setDraft] = useState<{ eventId: number; text: string; reply?: Message; recipientId?: number } | null>(null)
+  const eventId = selectedEvent?.groupId === selectedGroup?.id ? selectedEvent?.id : undefined
+  const roundtable = roundtableState?.eventId === eventId ? roundtableState?.value : undefined
+  const [jump, setJump] = useState<{ eventId: number; messageId: number }>()
+  const { result: membersResult, reload: reloadPeople } = useGroupPeople(selectedGroup?.id, me?.userId)
   const currentDraft = draft?.eventId === eventId ? draft : null
   const text = currentDraft?.text ?? ''
   const replyTarget = currentDraft?.reply
+  const privateReply = replyTarget?.recipientId != null
+  const recipientId = privateReply && replyTarget ? peerForPrivateMessage(replyTarget, me?.userId) : currentDraft?.recipientId
   const [sending, setSending] = useState(false)
   const pendingSend = useRef(false)
   const [sendError, setSendError] = useState<{ eventId: number; message: string } | null>(null)
   const chatInput = useRef<HTMLInputElement>(null)
   const selectReply = (reply: Message) => {
     if (!eventId || !me || pendingSend.current || !canReply(reply)) return
-    setDraft({ eventId, text, reply })
+    if (recipientId != null && peerForPrivateMessage(reply, me.userId) !== recipientId) {
+      setSendError({ eventId, message: 'Your draft is private to someone else. Change its audience before replying here.' })
+      return
+    }
+    setDraft({ eventId, text, reply, recipientId: reply.recipientId == null ? recipientId : undefined })
     setSendError(null)
     chatInput.current?.focus()
   }
@@ -832,7 +836,6 @@ export function EventPage() {
   const [hoveredStat, setHoveredStat] = useState<Status | null>(null)
   const [currentView, setCurrentView] = useState<'suggest' | 'current' | 'all'>('current')
   const [darkMode, setDarkMode] = useState(false)
-  const [aiSorted, setAiSorted] = useState(true)
   const [suggestName, setSuggestName] = useState('')
   const [suggestMsg, setSuggestMsg] = useState('')
   const [suggestLoading, setSuggestLoading] = useState(false)
@@ -844,13 +847,17 @@ export function EventPage() {
   const [windowWidth, setWindowWidth] = useState(window.innerWidth)
   const [showInvite, setShowInvite] = useState(false)
   const inviteRef = useRef<HTMLDivElement>(null)
-  const wsRef = useRef<WebSocket | null>(null)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
-  // Refs so WebSocket closure always reads current values without needing to re-subscribe
-  const aiSortedRef = useRef(aiSorted)
-  const meRef = useRef(me)
-  const feedReloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const closeToBottom = useRef(true)
+  const opened = useRef<number | undefined>(undefined)
+  const lastContainer = useRef<HTMLDivElement | null>(null)
+  const pinnedScrollTop = useRef(0)
+  const lastMessageId = useRef<number | undefined>(undefined)
+  const activeEventRef = useRef(eventId)
+  const timelineRevision = useRef(0)
+  const refreshTimelineRef = useRef<() => void>(() => {})
+
+  useLayoutEffect(() => { activeEventRef.current = eventId }, [eventId])
 
   useLayoutEffect(() => {
     const onResize = () => setWindowWidth(window.innerWidth)
@@ -867,15 +874,6 @@ export function EventPage() {
     page.style.padding = '0'
     return () => { page.style.padding = prev }
   }, [])
-
-  // Keep refs in sync with state/props so WS closure reads fresh values
-  useEffect(() => { aiSortedRef.current = aiSorted }, [aiSorted])
-  useEffect(() => { meRef.current = me }, [me])
-
-  const scrollToBottom = () => {
-    const el = messagesContainerRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }
 
   // Sync dark mode to document so App.css header/body rules respond
   useEffect(() => {
@@ -896,12 +894,7 @@ export function EventPage() {
 
   // Load me, emoji types on mount
   useEffect(() => {
-    apiGet<Me>('/auth/me').then(me => {
-      setMe(me)
-      apiGet<{ attributes: UserAttribute[] }>(`/attributes?userId=${me.userId}`)
-        .then(r => { const m: Record<string, number> = {}; r.attributes.forEach(a => m[a.key] = a.score); setUserAttrs(m) })
-        .catch(() => {})
-    }).catch(() => {})
+    apiGet<Me>('/auth/me').then(setMe).catch(() => {})
     fetch(`${API_BASE}/emoji-types`)
       .then(r => r.json())
       .then((types: EmojiType[]) => { const m: Record<number, EmojiType> = {}; types.forEach(t => m[t.id] = t); setEmojiMap(m) })
@@ -920,142 +913,172 @@ export function EventPage() {
     }).catch(() => {})
   }, [me])
 
-  // Load events when group changes, restore last selected event
+  // Group and event requests are scoped so a slow response cannot switch chats back.
   useEffect(() => {
     if (!selectedGroup) return
+    let active = true
     localStorage.setItem('bubble_groupId', String(selectedGroup.id))
     setEvents([])
     setSelectedEvent(null)
     apiGet<Event[]>(`/groups/${selectedGroup.id}/events`).then(evts => {
+      if (!active) return
       setEvents(evts)
-      if (evts.length === 0) return
-      const savedEventId = Number(localStorage.getItem('bubble_eventId'))
-      const restored = savedEventId ? evts.find(e => e.id === savedEventId) : null
-      setSelectedEvent(restored ?? evts[0])
+      const saved = Number(localStorage.getItem('bubble_eventId'))
+      setSelectedEvent(evts.find(event => event.id === saved) ?? evts[0] ?? null)
     }).catch(() => {})
+    return () => { active = false }
   }, [selectedGroup])
 
-  // Load roundtable, messages, websocket when event changes
   useEffect(() => {
-    if (!eventId) return
+    if (!eventId || !me) return
     const eid = eventId
     let active = true
-
-    const loadRT = () => apiGet<Roundtable>(`/roundtable?eventId=${eid}`).then(value => { if (active) setRoundtable(value) }).catch(() => {})
-    const loadMsgs = () => apiGet<Message[]>(`/events/${eid}/messages`).then(value => { if (active) setMessages(prev => [...new Map([...value, ...prev.filter(m => m.eventId === eid)].map(m => [m.id, m])).values()]) }).catch(() => {})
-    const loadFeed = (uid: number) => apiGet<FeedMessage[]>(`/events/${eid}/feed?userId=${uid}`).then(value => { if (active) setFeedMessages(value) }).catch(() => {})
-
-    const scheduleFeedReload = (delayMs: number) => {
-      if (feedReloadTimerRef.current) clearTimeout(feedReloadTimerRef.current)
-      feedReloadTimerRef.current = setTimeout(() => {
-        const uid = meRef.current?.userId
-        if (uid) loadFeed(uid)
-      }, delayMs)
-    }
-
-    loadRT(); loadMsgs()
-    if (me) loadFeed(me.userId)
-
-    const wsUrl = API_BASE.replace(/^http/, 'ws')
-    const ws = new WebSocket(`${wsUrl}?eventId=${eid}`)
-    wsRef.current = ws
-    ws.onmessage = (e) => {
-      if (!active) return
-      const data = JSON.parse(e.data)
-      const uid = meRef.current?.userId
-
-      if (data.type === 'context_updated') {
-        loadRT()
-        scheduleFeedReload(1500)
-      }
-
-      if (data.type === 'new_message') {
-        setMessages(prev => prev.some(m => m.id === data.message.id) ? prev : [...prev.filter(m => m.eventId === eid), data.message])
-        if (aiSortedRef.current) {
-          // In relevancy mode: debounce feed reload so reordering doesn't jump the view
-          scheduleFeedReload(3000)
-        } else {
-          if (uid) loadFeed(uid)
+    let fetching = false
+    let fetchAgain = false
+    let socket: WebSocket | undefined
+    let reconnect: ReturnType<typeof setTimeout> | undefined
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined
+    const loadTimeline = async () => {
+      if (fetching) { fetchAgain = true; return }
+      fetching = true
+      const revision = timelineRevision.current
+      try {
+        const rows = await apiGet<Message[]>(`/events/${eid}/messages?viewerUserId=${me.userId}`)
+        if (active && timelineRevision.current === revision) {
+          setTimeline({ eventId: eid, messages: chronological(rows.filter(row => row.eventId === eid && visibleTo(row, me.userId))) })
+          setTimelineError(undefined)
         }
-      }
-
-      if (data.type === 'poll_updated') {
-        const pollId = data.pollId as number
-        apiGet<Poll>(`/polls/${pollId}/results${uid ? `?userId=${uid}` : ''}`).then(updatedPoll => {
-          if (!active) return
-          // Patch in-place in both lists — no full reload, no scroll
-          setMessages(prev => prev.map(m => m.poll?.id === pollId ? { ...m, poll: updatedPoll } : m))
-          setFeedMessages(prev => prev.map(m => m.poll?.id === pollId ? { ...m, poll: updatedPoll } : m))
-        }).catch(() => {})
-        // Reload event so location/time/description fields update from poll winner sync
-        apiGet<Event>(`/events/${eid}`).then(updated => {
-          if (!active) return
-          setSelectedEvent(updated)
-          setEvents(prev => prev.map(e => e.id === updated.id ? updated : e))
-        }).catch(() => {})
+      } catch { if (active) setTimelineError(eid) }
+      finally {
+        fetching = false
+        if (active && fetchAgain) { fetchAgain = false; void loadTimeline() }
       }
     }
+    const loadDetails = () => {
+      apiGet<Roundtable>(`/roundtable?eventId=${eid}&viewerUserId=${me.userId}`).then(value => {
+        if (active) setRoundtable({ eventId: eid, value })
+      }).catch(() => {})
+      apiGet<Event>(`/events/${eid}`).then(updated => {
+        if (!active) return
+        setSelectedEvent(prev => prev?.id === eid ? updated : prev)
+        setEvents(prev => prev.map(event => event.id === updated.id ? updated : event))
+      }).catch(() => {})
+    }
+    let planRequest = 0
+    const loadPlanner = () => {
+      const request = ++planRequest
+      apiGet<PlannerHint>(`/events/${eid}/planner`).then(value => {
+        if (active && request === planRequest) setPlanner({ eventId: eid, value })
+      }).catch(() => { if (active && request === planRequest) setPlanner({ eventId: eid }) })
+    }
+    const refreshEvent = () => { void loadTimeline(); loadDetails(); loadPlanner() }
+    const queueRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer)
+      refreshTimer = setTimeout(refreshEvent, 140)
+    }
+    function connect() {
+      if (!active || !API_BASE) return
+      socket = new WebSocket(`${API_BASE.replace(/^http/, 'ws')}?eventId=${eid}`)
+      socket.onopen = queueRefresh
+      // A socket notification is only a refresh hint. The authorized REST timeline
+      // is the sole source for content, user-specific collapse state, and poll votes.
+      socket.onmessage = event => {
+        try {
+          const { type } = JSON.parse(event.data) as { type?: string }
+          if (type === 'new_message') void loadTimeline()
+          else queueRefresh()
+        } catch { queueRefresh() }
+      }
+      socket.onclose = () => { if (active) reconnect = setTimeout(connect, 3500) }
+    }
+    refreshTimelineRef.current = refreshEvent
+    // Don't hold up chat if the optional planner endpoint is unavailable.
+    const plannerTimer = setTimeout(() => {
+      if (active) setPlanner(prev => prev?.eventId === eid ? prev : { eventId: eid })
+    }, 1000)
+    refreshEvent()
+    connect()
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') void loadTimeline()
+    }, 5000)
+    const loadOnFocus = () => { if (document.visibilityState === 'visible') queueRefresh() }
+    document.addEventListener('visibilitychange', loadOnFocus)
     return () => {
       active = false
-      ws.close()
-      if (feedReloadTimerRef.current) clearTimeout(feedReloadTimerRef.current)
+      socket?.close()
+      clearTimeout(reconnect)
+      clearTimeout(refreshTimer)
+      clearTimeout(plannerTimer)
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', loadOnFocus)
+      refreshTimelineRef.current = () => {}
     }
   }, [eventId, me])
 
-  // Snap to bottom on event switch, initial load, or filter toggle
-  const prevEventIdRef = useRef<number | null>(null)
-  const prevAiSortedRef = useRef(aiSorted)
-  const hasScrolledForEventRef = useRef(false)
-  const prevFeedLengthRef = useRef(0)
-
+  const displayMessages = timeline && timeline.eventId === eventId ? timeline.messages : []
+  const lastId = displayMessages.at(-1)?.id
+  const timelineReady = timeline?.eventId === eventId && eventId != null
   useLayoutEffect(() => {
-    const eventChanged = selectedEvent?.id !== prevEventIdRef.current
-    const filterToggled = aiSorted !== prevAiSortedRef.current
-    // In For You mode, treat the feed first arriving as a trigger (it reorders everything)
-    const feedJustArrived = aiSorted && prevFeedLengthRef.current === 0 && feedMessages.length > 0
-    const justLoaded = !hasScrolledForEventRef.current && messages.length > 0
-
-    if (eventChanged) {
-      prevEventIdRef.current = selectedEvent?.id ?? null
-      hasScrolledForEventRef.current = false
-      prevFeedLengthRef.current = 0
+    const container = messagesContainerRef.current
+    if (!container || !eventId || !timelineReady || planner?.eventId !== eventId) return
+    const markerFor = (id?: number | null) => Number.isSafeInteger(id)
+      ? container.querySelector<HTMLElement>(`[data-message-id="${id}"]`) : null
+    const jumpMarker = jump?.eventId === eventId ? markerFor(jump.messageId) : null
+    if (jumpMarker) {
+      opened.current = eventId
+      pinnedScrollTop.current = jumpMarker.offsetTop
+      container.scrollTop = pinnedScrollTop.current
+      jumpMarker.focus({ preventScroll: true })
+      closeToBottom.current = false
+      lastMessageId.current = lastId
+      lastContainer.current = container
+      setJump(undefined)
+      return
     }
-    prevAiSortedRef.current = aiSorted
-    prevFeedLengthRef.current = feedMessages.length
-
-    if (eventChanged || filterToggled || feedJustArrived || justLoaded) {
-      if (messages.length > 0) hasScrolledForEventRef.current = true
-      scrollToBottom()
+    if (opened.current !== eventId) {
+      opened.current = eventId
+      lastMessageId.current = lastId
+      const marker = markerFor(planner.value?.openAtMessageId)
+      container.scrollTop = marker ? marker.offsetTop : container.scrollHeight
+      closeToBottom.current = !marker || container.scrollHeight - container.clientHeight - container.scrollTop < 80
+    } else if (container !== lastContainer.current) {
+      container.scrollTop = closeToBottom.current ? container.scrollHeight : pinnedScrollTop.current
+    } else if (lastMessageId.current !== lastId && closeToBottom.current) {
+      container.scrollTop = container.scrollHeight
     }
-  }, [messages, feedMessages, selectedEvent, aiSorted])
+    lastMessageId.current = lastId
+    lastContainer.current = container
+    pinnedScrollTop.current = container.scrollTop
+  }, [eventId, timelineReady, planner, lastId, currentView, smallView, jump])
 
   const sendMessage = async () => {
-    if (!text.trim() || !eventId || !me || pendingSend.current) return
+    if (!text.trim() || !eventId || !me || pendingSend.current || (privateReply && recipientId == null)) return
     pendingSend.current = true
     setSending(true)
     setSendError(null)
     try {
-      const message = await apiPost<Message>('/messages', {
+      const message = await apiPost<Message>(recipientId == null ? '/messages' : '/messages/private', {
         eventId, senderId: me.userId, content: text.trim(),
         ...(replyTarget ? { replyToId: replyTarget.id } : {}),
+        ...(recipientId == null ? {} : { recipientId }),
       })
-      setMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message])
+      if (recipientId != null && message.recipientId !== recipientId) {
+        throw new Error('The server did not confirm private delivery. Your draft is still here.')
+      }
       setDraft(prev => prev === currentDraft ? null : prev)
+      if (activeEventRef.current === eventId) {
+        timelineRevision.current++
+        closeToBottom.current = true
+        setTimeline(prev => prev?.eventId === eventId && !prev.messages.some(row => row.id === message.id) && visibleTo(message, me.userId)
+          ? { eventId, messages: chronological([...prev.messages, message]) } : prev)
+        refreshTimelineRef.current()
+      }
     } catch (err) {
       setSendError({ eventId, message: err instanceof Error ? err.message : 'Failed to send message' })
     } finally {
       pendingSend.current = false
       setSending(false)
     }
-  }
-
-  const updateEventField = async (field: string, value: string) => {
-    if (!selectedEvent) return
-    try {
-      const updated = await apiPatch<Event>(`/events/${selectedEvent.id}`, { [field]: value })
-      setSelectedEvent(updated)
-      setEvents(prev => prev.map(e => e.id === updated.id ? updated : e))
-    } catch { /* silent */ }
   }
 
   const handleCreateGroup = async () => {
@@ -1099,49 +1122,18 @@ export function EventPage() {
   }
 
   // ── Derived ──
-  const allMembers = roundtable.members
+  const allMembers = roundtable?.members ?? []
   const comingEmojiId    = Object.values(emojiMap).find(e => e.name === 'coming')?.id    ?? null
   const notComingEmojiId = Object.values(emojiMap).find(e => e.name === 'not_coming')?.id ?? null
   const maybeEmojiId     = Object.values(emojiMap).find(e => e.name === 'maybe')?.id      ?? null
-  const hasAttrs = Object.keys(userAttrs).length > 0
-
-  const members = hasAttrs
-    ? allMembers
-        .filter(m => m.userId === me?.userId || memberRelevance(m, emojiMap, userAttrs) >= RELEVANCE_THRESHOLD || m.emojis.length === 0)
-        .sort((a, b) => memberRelevance(b, emojiMap, userAttrs) - memberRelevance(a, emojiMap, userAttrs))
-    : allMembers
+  // The API already personalizes contextual signals. Don't hide entire people on the client.
+  const members = allMembers
 
   const comingMembers       = allMembers.filter(m => getMemberStatus(m, comingEmojiId, notComingEmojiId, maybeEmojiId) === 'coming')
   const notRespondedMembers = allMembers.filter(m => getMemberStatus(m, comingEmojiId, notComingEmojiId, maybeEmojiId) === 'not-responded')
   const notComingMembers    = allMembers.filter(m => getMemberStatus(m, comingEmojiId, notComingEmojiId, maybeEmojiId) === 'not-coming')
 
-  const eventMessages = messages.filter(m => m.eventId === eventId)
-  const eventFeed = feedMessages.filter(m => m.eventId === eventId)
-  const replyIndex = new Map(eventMessages.map(m => [m.id, m]))
-  const renderChatMessage = (msg: Message, compact = false) => (
-    <div key={msg.id}>
-      {msg.replyToId != null && (
-        <div style={{ color: c.textSub, fontSize: 12, margin: '0 0 4px 12px', borderLeft: `2px solid ${c.border}`, paddingLeft: 8, overflowWrap: 'anywhere' }}>
-          ↪ {replySummary(replyParent(msg, replyIndex))}
-        </div>
-      )}
-      <MessageItem msg={msg} meId={me?.userId ?? null} compact={compact} darkMode={darkMode} />
-      {me && canReply(msg) && (
-        <button type="button" disabled={sending} aria-label={`Reply to ${msg.sender.name}: ${msg.isAutoPoll ? 'Poll' : msg.content.slice(0, 60)}`}
-          onClick={() => selectReply(msg)} style={{ border: 0, background: 'transparent', color: c.textSub, fontSize: 12, cursor: 'pointer', padding: '4px 12px' }}>Reply</button>
-      )}
-    </div>
-  )
-  const displayMessages = aiSorted
-    ? (eventFeed.length > 0 ? eventFeed : [...eventMessages].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()))
-        .filter(m => m.sender.id !== me?.userId || m.isAutoPoll)
-        .reverse()
-    : [...eventMessages].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id - b.id)
-
-  const myRecentMessages = eventMessages
-    .filter(m => m.sender.id === me?.userId && !m.isAutoPoll)
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 3)
+  const replyIndex = new Map(displayMessages.map(message => [message.id, message]))
 
   const c = th(darkMode)
 
@@ -1184,6 +1176,7 @@ export function EventPage() {
                 groupId={selectedGroup.id}
                 darkMode={darkMode}
                 onClose={() => setShowInvite(false)}
+                onInvited={reloadPeople}
               />
             )}
           </div>
@@ -1311,7 +1304,34 @@ export function EventPage() {
 
         {/* Event Details */}
         <div style={{ marginTop: 4, padding: '0 4px' }}>
-          <EventDetails event={selectedEvent} onEdit={updateEventField} darkMode={darkMode} />
+          <EventDetails event={selectedEvent} darkMode={darkMode} />
+        </div>
+        <div className="chat-surface">
+          {roundtable?.promotedMessages?.slice(0, 3).map(message => (
+            <button className="chat-spotlight" type="button" key={message.id}
+              onClick={() => {
+                if (!eventId) return
+                setCurrentView('current')
+                setSmallView('chat')
+                setJump({ eventId, messageId: message.id })
+              }}>
+              <strong>Round Table · {message.senderName}</strong>
+              <span>{message.content}</span>
+            </button>
+          ))}
+          {planner?.eventId === eventId && !!planner?.value?.items?.length && (
+            <details className="chat-plan">
+              <summary>Event plan · {planner.value.items.filter(item => item.status === 'open').length} open</summary>
+              <ul>
+                {planner.value.items.map(item => (
+                  <li key={item.key}>
+                    <strong>{item.label}</strong>{': '}
+                    {item.status === 'resolved' ? item.value ?? 'Decided' : 'Still open'}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </div>
       </div>}
 
@@ -1461,63 +1481,51 @@ export function EventPage() {
                   {selectedGroup?.name ?? 'Select a group to get started'}
                 </p>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
-                <span style={{ fontSize: 12, color: c.textSub }}>For You Filter</span>
-                <Toggle on={aiSorted} onToggle={() => setAiSorted(v => !v)} />
-              </div>
             </div>
 
             <div style={{ height: 1, background: c.border, flexShrink: 0 }} />
 
             <div
+              key={eventId}
+              className="chat-surface"
               ref={messagesContainerRef}
+              aria-label="Message history"
+              onScroll={event => {
+                const el = event.currentTarget
+                pinnedScrollTop.current = el.scrollTop
+                closeToBottom.current = el.scrollHeight - el.clientHeight - el.scrollTop < 80
+              }}
               style={{ flex: 1, overflowY: 'auto', padding: '12px 20px', display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0, position: 'relative' }}
             >
-              {!selectedEvent
-                ? <p style={{ fontSize: 12, color: c.textFaint, textAlign: 'center', marginTop: 32 }}>
+              {!eventId
+                ? <p style={{ fontSize: 13, color: c.textSub, textAlign: 'center', marginTop: 32 }}>
                     {selectedGroup ? 'No events in this group yet. Create one with + New.' : 'Sign in and select a group to get started.'}
                   </p>
-                : displayMessages.length === 0
-                  ? <p style={{ fontSize: 12, color: c.textFaint, textAlign: 'center', marginTop: 32 }}>No messages yet</p>
-                  : displayMessages.map(msg => renderChatMessage(msg))
+                : timelineError === eventId && !timelineReady
+                  ? <p role="alert">Couldn't load messages. <button type="button" onClick={() => refreshTimelineRef.current()}>Try again</button></p>
+                  : !timelineReady ? <p role="status">Loading messages…</p>
+                  : displayMessages.length === 0
+                    ? <p style={{ fontSize: 13, color: c.textSub, textAlign: 'center', marginTop: 32 }}>No messages yet</p>
+                    : displayMessages.map(msg => (
+                        <ChatEntry key={msg.id} message={msg} parent={replyParent(msg, replyIndex)} viewerId={me?.userId}
+                          people={membersResult?.people ?? []}
+                          onReply={me && canReply(msg) && !sending ? () => selectReply(msg) : undefined}>
+                          <MessageItem msg={msg} meId={me?.userId ?? null} darkMode={darkMode} />
+                        </ChatEntry>
+                      ))
               }
-              <div ref={messagesEndRef} />
             </div>
-
-            {aiSorted && myRecentMessages.length > 0 && (
-              <div style={{ flexShrink: 0, padding: '10px 20px', borderTop: `1px solid ${c.border}`, background: c.panelBg2 }}>
-                <p style={{ fontSize: 12, fontWeight: 600, color: c.textFaint, margin: '0 0 8px' }}>Your Recent Messages</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 140, overflowY: 'auto' }}>
-                  {myRecentMessages.map(msg => renderChatMessage(msg, true))}
-                </div>
-              </div>
-            )}
-
-            {replyTarget && (
-              <div style={{ padding: '8px 16px', color: c.textSub, fontSize: 13, overflowWrap: 'anywhere' }}>
-                Replying to {replySummary(replyTarget)}{' '}
-                <button type="button" disabled={sending} onClick={() => setDraft(prev => prev ? { ...prev, reply: undefined } : null)}>Cancel reply</button>
-              </div>
-            )}
-            {sendError && sendError.eventId === eventId && <p role="alert" style={{ color: c.text, margin: '4px 16px' }}>{sendError.message}</p>}
-            <div style={{ flexShrink: 0, padding: '10px 16px', display: 'flex', gap: 10, alignItems: 'center', borderTop: `1px solid ${c.border}` }}>
-              <input
-                style={{ flex: 1, borderRadius: 20, padding: '8px 16px', fontSize: 14, outline: 'none', background: c.inputBg, border: 'none', color: c.text }}
-                placeholder={selectedEvent && me ? 'Type a message...' : selectedEvent ? 'Sign in to send messages' : 'Select an event first'}
-                ref={chatInput}
-                value={text}
-                disabled={!selectedEvent || !me || sending}
-                onChange={e => { if (eventId) setDraft({ eventId, text: e.target.value, reply: replyTarget }) }}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void sendMessage() }}
-              />
-              <button
-                onClick={sendMessage}
-                aria-label="Send message"
-                disabled={!selectedEvent || !me || sending || !text.trim()}
-                style={{ flexShrink: 0, width: 38, height: 38, borderRadius: '50%', background: GRAD, border: 'none', cursor: (!selectedEvent || !me) ? 'not-allowed' : 'pointer', color: 'white', fontWeight: 700, fontSize: 16, opacity: (!selectedEvent || !me) ? 0.5 : 1 }}
-              >
-                ↑
-              </button>
+            <div className="chat-surface">
+              <ChatComposer key={eventId} inputRef={chatInput} value={text} onChange={value => {
+                if (eventId) setDraft({ ...currentDraft, eventId, text: value })
+              }} onSend={sendMessage}
+                disabled={!eventId || !me} sending={sending} reply={replyTarget}
+                onCancelReply={() => setDraft(prev => prev ? { ...prev, reply: undefined, recipientId } : null)}
+                people={membersResult?.people} peopleError={membersResult?.error} reloadPeople={reloadPeople}
+                recipientId={recipientId} privateReply={privateReply}
+                onRecipient={(id, draftText) => { if (eventId) setDraft({ ...currentDraft, eventId, text: draftText ?? text, recipientId: id }) }}
+                error={sendError?.eventId === eventId ? sendError?.message : undefined}
+                placeholder={eventId && me ? 'Type a message...' : eventId ? 'Sign in to send messages' : 'Select an event first'} />
             </div>
           </>
         )}
