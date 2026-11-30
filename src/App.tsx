@@ -10,6 +10,7 @@ import { GroupsPage } from './pages/GroupsPage'
 import { RoundTablePage } from './pages/RoundTablePage'
 import { EventPage } from './pages/EventPage'
 import { DemoPage } from './pages/DemoPage'
+import { DemoSignupPage } from './pages/DemoSignupPage'
 import { LandingPage } from './pages/LandingPage'
 
 interface Me { userId: number; name: string }
@@ -315,7 +316,7 @@ function AccountPage({ dark }: { dark: boolean }) {
 }
 
 function AppInner() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [darkMode, setDarkMode] = useState(() => {
     try { return localStorage.getItem('bubble_theme') !== 'light' } catch { return true }
   })
@@ -326,7 +327,8 @@ function AppInner() {
   const toggleTheme = () => setDarkMode(value => !value)
   const isDemo = pathname === '/demo'
   if (pathname === '/sign-up') return <Navigate to="/#create-account" replace />
-  if (pathname === '/demosignup') return <Navigate to="/?join=demo#create-account" replace />
+  if (pathname === '/demosignup') return <DemoSignupPage darkMode={darkMode} />
+  if (pathname === '/' && new URLSearchParams(search).get('join') === 'demo') return <Navigate to="/demosignup" replace />
   const isLanding = pathname === '/'
   if (isLanding) return <LandingPage darkMode={darkMode} />
   const isAccount = pathname === '/sign-in'

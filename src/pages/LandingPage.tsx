@@ -1,19 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { apiPost, getLandingSession } from '../api'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { getLandingSession } from '../api'
+import { RegistrationForm } from './DemoSignupPage'
 import './landing.css'
 
 export function LandingPage({ darkMode = true }: { darkMode?: boolean }) {
-  const [search] = useSearchParams()
-  const demo = search.get('join') === 'demo'
   const { hash } = useLocation()
-  const navigate = useNavigate()
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
 
   useEffect(() => {
     const request = new AbortController()
@@ -28,29 +21,6 @@ export function LandingPage({ darkMode = true }: { darkMode?: boolean }) {
       document.getElementById('create-account')?.scrollIntoView()
     }
   }, [hash, signedIn])
-
-  async function createAccount(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-    setBusy(true)
-    setError('')
-    const details = { name: name.trim(), phone: phone.trim(), password }
-    try {
-      await apiPost(demo ? '/auth/demo-signup' : '/auth/register', details)
-      if (!demo) {
-        try {
-          await apiPost('/auth/login', { phone: details.phone, password })
-        } catch {
-          navigate('/sign-in', { replace: true })
-          return
-        }
-      }
-      navigate('/event', { replace: true })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create your account. Try again.')
-      setBusy(false)
-    }
-  }
 
   return (
     <div className="bubble-landing" data-mode={darkMode ? 'dark' : 'light'}>
@@ -109,19 +79,7 @@ export function LandingPage({ darkMode = true }: { darkMode?: boolean }) {
           </figure>
         </div>
 
-        {signedIn === false && <section className="bubble-landing__registration" id="create-account" aria-labelledby="landing-register">
-          <h2 id="landing-register">{demo ? 'Create an account to join the demo' : 'Create your Bubble account'}</h2>
-          <form onSubmit={createAccount}>
-            <label>Name<input type="text" name="name" autoComplete="name" value={name} onChange={event => setName(event.target.value)} required /></label>
-            <label>Phone<input type="tel" name="phone" autoComplete="tel" value={phone} onChange={event => setPhone(event.target.value)} required /></label>
-            <label>Password<input type="password" name="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
-            {error && <p role="alert">{error}</p>}
-            <button className="bubble-landing__button bubble-landing__button--primary" type="submit" disabled={busy}>
-              {busy ? 'Creating account…' : 'Create account'}
-            </button>
-          </form>
-          <p>Already have an account? <Link to="/sign-in">Continue to your account</Link></p>
-        </section>}
+        {signedIn === false && <RegistrationForm />}
       </main>
       <footer className="bubble-landing__wrap bubble-landing__footer">Bubble</footer>
     </div>
