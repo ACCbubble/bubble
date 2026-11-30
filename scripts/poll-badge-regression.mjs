@@ -84,7 +84,7 @@ try {
   await emojiBadge.first().hover()
   await page.getByText('“bring the cooler”',{exact:true}).first().waitFor()
   await send("I can't make it tonight.")
-  await eventually(async () => (await round()).members?.[0]?.emojis.some(b => b.topQuotes.includes("I can't make it")))
+  await eventually(async () => (await round()).members?.[0]?.emojis.some(b => b.topQuotes.includes("I can't make it tonight.")))
   const auth = await (await context.request.get(api+'/auth/me')).json()
   const timePoll = (await polls()).find(p=>p.setupField==='eventTime')
   assert.equal((await stranger.request.get(api+'/polls/'+timePoll.id+'/results')).status(),403)
