@@ -122,14 +122,6 @@ export function LandingPage({ darkMode = true }: { darkMode?: boolean }) {
           </form>
           <p>Already have an account? <Link to="/sign-in">Continue to your account</Link></p>
         </section>}
-        <section className="bubble-landing__features" aria-labelledby="landing-how-it-works">
-          <h2 id="landing-how-it-works">How it works</h2>
-          <ul>
-            <li><h3>Start a chat</h3><p>Create an event and invite your group.</p></li>
-            <li><h3>Decide together</h3><p>Reply to a message or use a poll to settle the details.</p></li>
-            <li><h3>Check the plan</h3><p>See the time, place, and who’s coming in the Round Table.</p></li>
-          </ul>
-        </section>
       </main>
       <footer className="bubble-landing__wrap bubble-landing__footer">Bubble</footer>
     </div>
