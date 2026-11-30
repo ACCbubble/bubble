@@ -206,7 +206,7 @@ export function DonutRing({ members, emojiMap, hoveredMember, hoveredEmoji, onHo
           const nudge = isHov ? 7 : 0
           const nudgeX = nudge * Math.cos((midDeg - 90) * Math.PI / 180)
           const nudgeY = nudge * Math.sin((midDeg - 90) * Math.PI / 180)
-          const visibleEmojis = m.emojis.filter(e => emojiMap[e.emojiId]).slice(0, 3)
+          const visibleEmojis = m.emojis.filter(e => emojiMap[e.emojiId]).slice(0, 4)
           const count = visibleEmojis.length
           if (count === 0) return null
           return (
@@ -215,7 +215,7 @@ export function DonutRing({ members, emojiMap, hoveredMember, hoveredEmoji, onHo
               style={{ transform: `translate(${nudgeX}px, ${nudgeY}px)`, transition: 'transform 0.2s' }}
             >
               {visibleEmojis.map((e, ei) => {
-                const spreadDeg = count > 1 ? (ei - (count - 1) / 2) * 10 : 0
+                const spreadDeg = count > 1 ? (ei - (count - 1) / 2) * Math.min(10, (end - start) / count) : 0
                 const pos = polar(EMOJI_R, midDeg + spreadDeg)
                 const et = emojiMap[e.emojiId]
                 const isHovEmo = hoveredEmoji?.memberId === m.userId && hoveredEmoji?.emojiId === e.emojiId
