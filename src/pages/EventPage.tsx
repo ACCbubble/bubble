@@ -377,12 +377,13 @@ export interface EventStatsProps {
   hoveredStat: Status | null
   onStatHover: (s: Status | null) => void
   darkMode: boolean
+  attendanceNote?: string
 }
 
 export function EventStats({
   coming, notResponded, notComing,
   comingMembers, notRespondedMembers, notComingMembers,
-  hoveredStat, onStatHover, darkMode,
+  hoveredStat, onStatHover, darkMode, attendanceNote,
 }: EventStatsProps) {
   const c = th(darkMode)
   const items: StatItem[] = [
@@ -440,45 +441,57 @@ export function EventStats({
           </>
         ))}
       </div>
+      {attendanceNote && <p className="event-attendance-note" style={{ color: c.textSub }}>{attendanceNote}</p>}
     </div>
   )
 }
 
 // ─── Event Details ────────────────────────────────────────────────────────────
 
-export function EventDetails({ event, darkMode }: { event: Event | null; darkMode: boolean }) {
-  const c = th(darkMode)
+function decided(items: PlannerItem[], key: string) {
+  const item = items.find(item => item.key === key && item.status === 'resolved')
+  return item?.value?.trim() || undefined
+}
 
+export function EventDetails({ event, darkMode, items = [] }: {
+  event: Event | null; darkMode: boolean; items?: PlannerItem[]
+}) {
+  const c = th(darkMode)
   const formatted = event?.eventTime
     ? new Date(event.eventTime).toLocaleDateString('en-US', {
         weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
         hour: 'numeric', minute: '2-digit',
       })
-    : null
-
-  const fieldText: React.CSSProperties = { color: c.text, fontSize: 13, cursor: 'pointer', transition: 'color 0.15s' }
-  const placeholder: React.CSSProperties = { color: c.textFaint, fontStyle: 'italic', fontSize: 12 }
-
+    : undefined
+  const plannerTime = decided(items, 'time')
+  const isoTime = plannerTime && /^\d{4}-\d\d-\d\dT/.test(plannerTime) ? new Date(plannerTime) : null
+  const timeLabel = isoTime && !Number.isNaN(isoTime.valueOf())
+    ? isoTime.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    : plannerTime
+  const rows: { key: string; icon: string; label: string; value: string | null | undefined; empty: string }[] = [
+    { key: 'location', icon: '📍', label: 'Location', value: decided(items, 'location') ?? event?.location, empty: 'Location not decided yet' },
+    { key: 'time', icon: '🕐', label: 'Date and time', value: timeLabel ?? formatted, empty: 'Date and time not decided yet' },
+    { key: 'description', icon: '📄', label: 'Description', value: decided(items, 'description') ?? event?.description, empty: 'Description not decided yet' },
+  ]
+  const standard = new Set(['activity', 'time', 'attendance', 'location', 'description'])
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ flexShrink: 0, color: c.textSub, marginTop: 1 }}>📍</span>
-        <span style={{ ...fieldText, cursor: 'default' }}>
-          {event?.location ?? <span style={placeholder}>Location not decided yet</span>}
-        </span>
-      </div>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ flexShrink: 0, color: c.textSub, marginTop: 1 }}>🕐</span>
-        <span style={{ ...fieldText, cursor: 'default' }}>
-          {formatted ?? <span style={placeholder}>Date and time not decided yet</span>}
-        </span>
-      </div>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ flexShrink: 0, color: c.textSub, marginTop: 1 }}>📄</span>
-        <span style={{ ...fieldText, lineHeight: 1.5, cursor: 'default' }}>
-          {event?.description ?? <span style={placeholder}>Description not decided yet</span>}
-        </span>
-      </div>
+    <div className="event-detail-list" aria-label="Event details" style={{ color: c.text }}>
+      {rows.map(row => (
+        <div className="event-detail-line" key={row.key}>
+          <span aria-hidden="true">{row.icon}</span>
+          <div><span className="sr-only">{row.label}: </span>
+            {row.value || <span className="event-detail-pending" style={{ color: c.textSub }}>{row.empty}</span>}
+          </div>
+        </div>
+      ))}
+      {items.filter(item => !standard.has(item.key)).map(item => (
+        <div className="event-detail-line" key={item.key}>
+          <span aria-hidden="true">•</span>
+          <div><strong>{item.label.replace(/[?:]+$/, '')}: </strong>
+            {item.status === 'resolved' ? item.value ?? 'Decided' : <span className="event-detail-pending" style={{ color: c.textSub }}>Not decided yet</span>}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
@@ -487,7 +500,7 @@ export function EventDetails({ event, darkMode }: { event: Event | null; darkMod
 
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
-    <button onClick={onToggle} style={{
+    <button type="button" role="switch" aria-checked={on} aria-label="Dark mode" onClick={onToggle} style={{
       position: 'relative', width: 36, height: 20, borderRadius: 10,
       background: on ? GRAD : '#cbd5e1',
       border: 'none', cursor: 'pointer', flexShrink: 0,
@@ -796,7 +809,7 @@ function InvitePanel({ groupId, darkMode, onClose, onInvited }: {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
-export function EventPage() {
+export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onToggleTheme: () => void }) {
   const [me, setMe] = useState<Me | null>(null)
   const [groups, setGroups] = useState<Group[]>([])
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null)
@@ -835,7 +848,6 @@ export function EventPage() {
   const [hoveredEmoji, setHoveredEmoji] = useState<HoveredEmoji | null>(null)
   const [hoveredStat, setHoveredStat] = useState<Status | null>(null)
   const [currentView, setCurrentView] = useState<'suggest' | 'current' | 'all'>('current')
-  const [darkMode, setDarkMode] = useState(false)
   const [suggestName, setSuggestName] = useState('')
   const [suggestMsg, setSuggestMsg] = useState('')
   const [suggestLoading, setSuggestLoading] = useState(false)
@@ -874,12 +886,6 @@ export function EventPage() {
     page.style.padding = '0'
     return () => { page.style.padding = prev }
   }, [])
-
-  // Sync dark mode to document so App.css header/body rules respond
-  useEffect(() => {
-    document.documentElement.dataset.dark = darkMode ? '1' : ''
-    return () => { document.documentElement.dataset.dark = '' }
-  }, [darkMode])
 
   // Close invite panel on outside click
   useEffect(() => {
@@ -1134,6 +1140,10 @@ export function EventPage() {
   const notComingMembers    = allMembers.filter(m => getMemberStatus(m, comingEmojiId, notComingEmojiId, maybeEmojiId) === 'not-coming')
 
   const replyIndex = new Map(displayMessages.map(message => [message.id, message]))
+  const planItems = planner?.eventId === eventId ? planner?.value?.items ?? [] : []
+  const activity = decided(planItems, 'activity')
+  const attendanceNote = decided(planItems, 'attendance')
+
 
   const c = th(darkMode)
 
@@ -1153,7 +1163,7 @@ export function EventPage() {
       {/* Top header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 4px', flexShrink: 0 }}>
         <div style={{ fontSize: 22, fontWeight: 700, color: c.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>
-          {selectedEvent?.name ?? (selectedGroup ? '—' : 'No group')}
+          {activity ?? selectedEvent?.name ?? (selectedGroup ? '—' : 'No group')}
         </div>
 
         {/* Invite button with panel */}
@@ -1184,7 +1194,7 @@ export function EventPage() {
 
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <span style={{ fontSize: 12, color: c.textSub, fontWeight: 500 }}>Dark Mode</span>
-          <Toggle on={darkMode} onToggle={() => setDarkMode(v => !v)} />
+          <Toggle on={darkMode} onToggle={onToggleTheme} />
         </div>
       </div>
 
@@ -1300,11 +1310,12 @@ export function EventPage() {
           hoveredStat={hoveredStat}
           onStatHover={setHoveredStat}
           darkMode={darkMode}
+          attendanceNote={attendanceNote}
         />
 
         {/* Event Details */}
         <div style={{ marginTop: 4, padding: '0 4px' }}>
-          <EventDetails event={selectedEvent} darkMode={darkMode} />
+          <EventDetails event={selectedEvent} darkMode={darkMode} items={planItems} />
         </div>
         <div className="chat-surface">
           {roundtable?.promotedMessages?.slice(0, 3).map(message => (
@@ -1319,19 +1330,6 @@ export function EventPage() {
               <span>{message.content}</span>
             </button>
           ))}
-          {planner?.eventId === eventId && !!planner?.value?.items?.length && (
-            <details className="chat-plan">
-              <summary>Event plan · {planner.value.items.filter(item => item.status === 'open').length} open</summary>
-              <ul>
-                {planner.value.items.map(item => (
-                  <li key={item.key}>
-                    <strong>{item.label}</strong>{': '}
-                    {item.status === 'resolved' ? item.value ?? 'Decided' : 'Still open'}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
         </div>
       </div>}
 
@@ -1475,7 +1473,7 @@ export function EventPage() {
             <div style={{ padding: '16px 20px 12px', flexShrink: 0 }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: c.text, lineHeight: 1.3 }}>
-                  {selectedEvent?.name ?? (selectedGroup ? 'No events yet' : 'No group selected')}
+                  {activity ?? selectedEvent?.name ?? (selectedGroup ? 'No events yet' : 'No group selected')}
                 </h2>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: c.textFaint }}>
                   {selectedGroup?.name ?? 'Select a group to get started'}

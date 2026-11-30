@@ -10,8 +10,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL as string
 
 interface DemoInfo { groupId: number; eventId: number; eventName: string }
 
-export function DemoPage() {
-  const darkMode = false
+export function DemoPage({ darkMode }: { darkMode: boolean }) {
   const c = th(darkMode)
 
   const [info, setInfo] = useState<DemoInfo | null>(null)
