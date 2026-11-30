@@ -84,3 +84,12 @@
 .bubble-landing__registration p { margin-block: 1rem 0; color: var(--landing-muted); }
 .bubble-landing__registration form p { margin: 0; }
 .bubble-landing__registration p a { color: var(--landing-accent); text-decoration: underline; }
+
+.bubble-demo-signup {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: clamp(1rem, 6vw, 2.5rem);
+}
+.bubble-demo-signup .bubble-landing__registration { width: 100%; margin: 0; }
+.bubble-landing__registration :is(h1, h2) { font-size: 1.375rem; line-height: 1.3; font-weight: 600; margin: 0 0 1rem; }

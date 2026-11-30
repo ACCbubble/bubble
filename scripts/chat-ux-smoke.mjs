@@ -42,6 +42,7 @@ async function fixture(context, initialSession = false) {
     const json = (body, status = 200) => route.fulfill({ status, json: body, headers: cors })
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
     switch (pathname) {
+      case '/demo': return json({ groupId: group.id, eventId: event.id, eventName: event.name })
       case '/auth/login': signedIn = true; return json({ ok: true })
       case '/auth/me': return signedIn ? json({ userId: 1, name: riley.name }) : json({ error: 'Not signed in' }, 401)
       case '/auth/refresh': return json({ error: 'Not signed in' }, 401)
@@ -75,7 +76,65 @@ async function fixture(context, initialSession = false) {
   return { entries, sends, setPlannedTime: value => { plannedTime = value }, stopPrivate: () => { disablePrivate = true } }
 }
 
+async function assertFits(locator, viewport, description) {
+  await locator.waitFor({ state: 'visible' })
+  const b = await locator.boundingBox()
+  assert.ok(b.x >= -1 && b.x + b.width <= viewport + 1, description + ' exceeds phone width: ' + JSON.stringify(b))
+}
+
+async function testPhoneRoutes(width) {
+  const context = await browser.newContext({ ...devices['iPhone 13'], viewport: { width, height: 720 } })
+  await fixture(context, true)
+  const page = await context.newPage()
+  const routes = [
+    ['/', 'main .bubble-landing__actions'],
+    ['/demosignup', '.bubble-landing__registration form'],
+    ['/sign-in', '.account-card form'],
+    ['/demo', '.demo-chat'],
+    ['/event', '.event-mobile-switch'],
+    ['/groups', 'main section button'],
+    ['/messages', '.chat-surface form'],
+    ['/polls', 'main h1'],
+    ['/me', 'main h1'],
+    ['/roundtable', '.legacy-ring-chat'],
+    ['/temp-username', 'main form'],
+    ['/not-a-page', 'main h1'],
+  ]
+  try {
+    for (const [route, selector] of routes) {
+      await page.goto(web + route)
+      await assertFits(page.locator(selector), width, route)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route + ' has page overflow')
+      if (route === '/demosignup') {
+        assert.equal(await page.getByRole('heading', { name: 'Create an account to join the demo' }).count(), 1)
+        assert.equal(await page.locator('header, .bubble-landing__intro').count(), 0)
+        await assertFits(page.getByLabel('Password'), width, 'demo password field')
+      }
+      if (route === '/demo') {
+        await page.getByRole('heading', {name: event.name, level: 1}).waitFor()
+        await assertFits(page.locator('.demo-roundtable'), width, 'demo Round Table')
+        await assertFits(page.getByRole('link', { name: 'Join demo' }), width, 'demo join')
+        await page.getByText('Are we meeting at the park?', {exact: true}).waitFor()
+      }
+      if (route === '/event') {
+        await page.getByRole('button', { name: /round table/i, exact: false }).first().click()
+        await assertFits(page.locator('.event-roundtable'), width, 'event Round Table')
+        await page.getByRole('button', { name: 'Invite members' }).click()
+        await assertFits(page.locator('.event-invite-panel'), width, 'invite dialog')
+        await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+        await page.getByRole('button', { name: /chat/i }).first().click()
+        await page.getByRole('button', { name: '+ New', exact: true }).click()
+        await assertFits(page.getByPlaceholder('e.g. College Friends'), width, 'new group')
+        await assertFits(page.getByRole('button', { name: 'Create', exact: true }), width, 'create group')
+      }
+    }
+    console.log(`Responsive route and action checks passed at ${width}px.`)
+  } finally { await context.close() }
+}
+
 try {
+  await testPhoneRoutes(320)
+  await testPhoneRoutes(390)
   const desktop = await browser.newContext({ viewport: { width: 1280, height: 820 } })
   const data = await fixture(desktop)
   const page = await desktop.newPage()
@@ -84,6 +143,7 @@ try {
   assert.equal(await page.locator('main').count(), 1)
   assert.equal(await page.locator('html').getAttribute('data-dark'), '1')
   assert.equal(await page.getByRole('link', { name: 'Try the demo' }).getAttribute('href'), '/demo')
+  await page.getByRole("region", { name: "Create your Bubble account" }).waitFor()
   await page.getByRole('link', { name: 'Continue', exact: true }).click()
   await page.getByLabel('Phone', { exact: true }).fill('5550100000')
   await page.getByLabel('Password', { exact: true }).fill('test-fixture')

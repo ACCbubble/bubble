@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   DonutRing, EventStats, EventDetails, MessageItem, getMemberStatus,
@@ -54,7 +55,7 @@ export function DemoPage({ darkMode }: { darkMode: boolean }) {
   // Load demo info, then event + messages + roundtable
   useEffect(() => {
     fetch(`${API_BASE}/demo`)
-      .then(r => r.json())
+      .then(r => { if (!r.ok) throw new Error("Demo unavailable"); return r.json() })
       .then((data: DemoInfo) => {
         setInfo(data)
         return Promise.all([
@@ -68,7 +69,7 @@ export function DemoPage({ darkMode }: { darkMode: boolean }) {
         setRoundtable(rt)
         setEvent(ev)
       })
-      .catch(() => setError('Demo not available. Run: npx tsx prisma/demo-seed.ts'))
+      .catch(() => setError('The demo is unavailable right now. Please try again.'))
   }, [])
 
   // WebSocket for live updates
@@ -126,7 +127,7 @@ export function DemoPage({ darkMode }: { darkMode: boolean }) {
   }
 
   return (
-    <div style={{
+    <div className="demo-shell" style={{
       position: 'fixed', top: 0, bottom: 0,
       left: '50%', transform: 'translateX(-50%)',
       width: '100%', maxWidth: 1380,
@@ -136,20 +137,21 @@ export function DemoPage({ darkMode }: { darkMode: boolean }) {
     }}>
 
       {/* Top header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 4px', flexShrink: 0 }}>
-        <div style={{ fontSize: 22, fontWeight: 700, color: c.text }}>
+      <div className="demo-top" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 4px', flexShrink: 0 }}>
+        <h1 style={{ fontSize: 22, fontWeight: 700, color: c.text, overflowWrap: 'anywhere' }}>
           {event?.name ?? '…'}
-        </div>
+        </h1>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
           <span style={{ fontSize: 13, color: c.textSub, fontWeight: 500 }}>Live Demo</span>
+          <Link className="demo-join" to="/demosignup" style={{ color: c.text }}>Join demo</Link>
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'stretch', gap: 16, minHeight: 0, flex: 1 }}>
+      <div className="demo-panels" style={{ display: 'flex', alignItems: 'stretch', gap: 16, minHeight: 0, flex: 1 }}>
 
         {/* ── Left — Round Table ── */}
-        <div style={{
+        <div className="demo-roundtable" style={{
           flex: '0 0 clamp(380px, 46%, 660px)', background: c.panelBg,
           borderRadius: 24, padding: '14px 16px 12px',
           boxShadow: darkMode ? '0 1px 8px rgba(0,0,0,0.3)' : '0 1px 8px rgba(0,0,0,0.07)',
@@ -167,7 +169,7 @@ export function DemoPage({ darkMode }: { darkMode: boolean }) {
           </div>
 
           {/* Donut Ring */}
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0, overflow: 'hidden', marginTop: -10 }}>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0, overflow: 'hidden', marginTop: -10 }} className="demo-ring">
             <DonutRing
               members={members}
               emojiMap={emojiMap}
@@ -199,7 +201,7 @@ export function DemoPage({ darkMode }: { darkMode: boolean }) {
         </div>
 
         {/* ── Right — Chat ── */}
-        <div style={{
+        <div className="demo-chat" style={{
           flex: 1, minWidth: 280, background: c.panelBg,
           borderRadius: 24, boxShadow: darkMode ? '0 1px 8px rgba(0,0,0,0.3)' : '0 1px 8px rgba(0,0,0,0.07)',
           overflow: 'hidden', display: 'flex', flexDirection: 'column',
@@ -229,7 +231,8 @@ export function DemoPage({ darkMode }: { darkMode: boolean }) {
           {/* Disabled input */}
           <div style={{ flexShrink: 0, padding: '10px 16px', display: 'flex', gap: 10, alignItems: 'center', borderTop: `1px solid ${c.border}` }}>
             <input
-              style={{ flex: 1, borderRadius: 20, padding: '8px 16px', fontSize: 14, outline: 'none', background: c.inputBg, border: 'none', color: c.textFaint, cursor: 'not-allowed' }}
+              aria-label="Demo chat is read only"
+              style={{ flex: 1, minWidth: 0, borderRadius: 20, padding: '8px 16px', fontSize: 14, outline: 'none', background: c.inputBg, border: 'none', color: c.textFaint, cursor: 'not-allowed' }}
               placeholder="Demo Mode — Cannot Send Messages"
               disabled
             />
