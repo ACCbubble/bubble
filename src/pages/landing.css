@@ -57,17 +57,11 @@
 .bubble-landing__poll > span { color: var(--landing-muted); font-size: .75rem; }
 .bubble-landing__poll-options { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: .2rem; }
 .bubble-landing__poll-options span { padding: .22rem .45rem; color: var(--landing-muted); font-size: .75rem; background: var(--landing-surface); border-radius: 4px; }
-.bubble-landing__features { border-top: 1px solid var(--landing-border); padding-block: 2rem; }
-.bubble-landing__features h2 { font-size: 1.375rem; letter-spacing: -.025em; margin: 0 0 1rem; }
-.bubble-landing__features ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
-.bubble-landing__features h3 { font-size: .975rem; margin: 0 0 .25rem; }
-.bubble-landing__features p { color: var(--landing-muted); margin: 0; max-width: 32ch; font-size: .9375rem; }
 .bubble-landing__footer { border-top: 1px solid var(--landing-border); color: var(--landing-muted); font-size: .875rem; padding-block: 1rem; }
 @media (max-width: 760px) {
   .bubble-landing__wrap { width: calc(100% - 2rem); }
   .bubble-landing__intro { grid-template-columns: 1fr; gap: 2rem; padding-block: 2.75rem; }
   .bubble-landing__example { max-width: 28rem; }
-  .bubble-landing__features ul { grid-template-columns: 1fr; gap: 1rem; }
 }
 
 .bubble-landing__session { color: var(--landing-muted); font-size: .875rem; }
