@@ -39,7 +39,7 @@
 .bubble-landing__brand svg { color: var(--landing-accent); flex-shrink: 0; }
 .bubble-landing__intro { display: grid; grid-template-columns: 1.1fr .9fr; gap: clamp(1.75rem, 7vw, 6rem); align-items: center; padding-block: clamp(3.5rem, 9vw, 7rem); }
 .bubble-landing__copy h1 { color: var(--landing-text); font-size: clamp(2.65rem, 5.8vw, 4.1rem); line-height: 1.02; letter-spacing: -.055em; margin: 0; max-width: 12ch; font-weight: 730; }
-.bubble-landing__copy p { color: var(--landing-muted); max-width: 36ch; font-size: clamp(1rem, 2vw, 1.2rem); margin: 1.25rem 0 1.65rem; }
+.bubble-landing__copy h1 + .bubble-landing__actions { margin-top: 1.5rem; }
 .bubble-landing__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
 .bubble-landing .bubble-landing__button { display: inline-flex; color: var(--landing-text); align-items: center; justify-content: center; padding: .65rem 1.1rem; min-height: 44px; border: 1px solid var(--landing-border); border-radius: 8px; background: var(--landing-panel); font-size: .9375rem; font-weight: 650; }
 .bubble-landing .bubble-landing__button:hover { background: var(--landing-surface); }
