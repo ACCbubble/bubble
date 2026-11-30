@@ -598,7 +598,7 @@ export function PollCard({ poll: initialPoll, meId, darkMode }: { poll: Poll; me
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 padding: '7px 10px', fontSize: 13,
               }}>
-                <span style={{ fontWeight: selected ? 600 : 400, color: c.text }}>{poll.setupField === 'eventTime' && /^\d{4}-\d{2}-\d{2}T/.test(opt.optionText) && !Number.isNaN(Date.parse(opt.optionText))
+                <span style={{ fontWeight: selected ? 600 : 400, color: c.text }}>{poll.setupField === 'eventTime' && opt.optionText && /^\d{4}-\d{2}-\d{2}T/.test(opt.optionText) && !Number.isNaN(Date.parse(opt.optionText))
                     ? new Date(opt.optionText).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
                     : opt.optionText}</span>
                 <span style={{ fontSize: 11, color: c.textSub, whiteSpace: 'nowrap' }}>
