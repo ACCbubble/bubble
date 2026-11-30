@@ -108,3 +108,32 @@ html[data-dark="1"] .header {
   width: fit-content;
   padding: 0.5rem 1rem;
 }
+html { color-scheme: light; }
+html[data-dark="1"] { color-scheme: dark; }
+html[data-dark="1"] .app { color: #f1f5f9; }
+
+.bubble-header { justify-content: space-between; height: 52px; }
+.bubble-home { font-weight: 700; letter-spacing: -.025em; }
+.bubble-mode-button { font-size: .875rem; cursor: pointer; }
+.event-detail-list { display: grid; gap: 10px; font-size: 13px; }
+.event-detail-line { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: baseline; line-height: 1.5; overflow-wrap: anywhere; }
+.event-detail-pending { font-style: italic; }
+.event-attendance-note { text-align: center; margin: 0 0 8px; font-size: 12px; overflow-wrap: anywhere; }
+
+.account-card {
+  --account-border: #e2e8f0;
+  --account-muted: #475569;
+  --account-bg: #fff;
+  max-width: 380px; margin: clamp(1rem, 7vh, 5rem) auto 0; padding: 28px;
+  background: var(--account-bg); border: 1px solid var(--account-border); border-radius: 12px;
+}
+html[data-dark="1"] .account-card { --account-border: #334155; --account-muted: #cbd5e1; --account-bg: #1e293b; }
+.account-card h1 { font-size: 24px; font-weight: 700; margin: 0 0 6px; }
+.account-card p { font-size: 14px; color: var(--account-muted); margin: 0; }
+.account-card form { display: grid; gap: 12px; margin: 20px 0; }
+.account-card form button { background: #1d4ed8; color: #fff; padding: 9px; border-radius: 7px; font-weight: 600; cursor: pointer; }
+.account-card form button:disabled { opacity: .65; cursor: wait; }
+.account-card .account-error { color: #b91c1c; }
+html[data-dark="1"] .account-card .account-error { color: #fca5a5; }
+.account-card a { color: #1d4ed8; text-decoration: underline; text-underline-offset: 3px; }
+html[data-dark="1"] .account-card a { color: #93c5fd; }

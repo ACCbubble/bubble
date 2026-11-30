@@ -26,6 +26,7 @@ async function fixture(context) {
   ]
   const sends = []
   let disablePrivate = false
+  let plannedTime = null
   await context.routeWebSocket(url => url.host === '127.0.0.1:3001', socket => {
     socket.send(JSON.stringify({ type: 'context_updated' }))
   })
@@ -37,6 +38,7 @@ async function fixture(context) {
     const json = (body, status = 200) => route.fulfill({ status, json: body, headers: cors })
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
     switch (pathname) {
+      case '/auth/login': return json({ ok: true })
       case '/auth/me': return json({ userId: 1, name: riley.name })
       case '/attributes': return json({ attributes: [] })
       case '/emoji-types': return json([])
@@ -49,7 +51,7 @@ async function fixture(context) {
       ] })
       case '/events/5/planner': return json({ openAtMessageId: 2, items: [
         { key: 'activity', label: 'Activity', status: 'resolved', value: 'Picnic' },
-        { key: 'time', label: 'Time', status: 'open', value: null },
+        { key: 'time', label: 'Time', status: plannedTime ? 'resolved' : 'open', value: plannedTime },
       ] })
       case '/events/5/messages':
       case '/groups/3/messages': return json(entries)
@@ -65,14 +67,23 @@ async function fixture(context) {
       default: throw Error('Unexpected test-fixture route: ' + pathname)
     }
   })
-  return { entries, sends, stopPrivate: () => { disablePrivate = true } }
+  return { entries, sends, setPlannedTime: value => { plannedTime = value }, stopPrivate: () => { disablePrivate = true } }
 }
 
 try {
   const desktop = await browser.newContext({ viewport: { width: 1280, height: 820 } })
   const data = await fixture(desktop)
   const page = await desktop.newPage()
-  await page.goto(web + '/event')
+  await page.goto(web + '/')
+  await page.getByRole('heading', { level: 1, name: 'Group chat for making plans' }).waitFor()
+  assert.equal(await page.locator('main').count(), 1)
+  assert.equal(await page.locator('html').getAttribute('data-dark'), '1')
+  assert.equal(await page.getByRole('link', { name: 'Try the demo' }).getAttribute('href'), '/demo')
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click()
+  await page.getByLabel('Phone', { exact: true }).fill('5550100000')
+  await page.getByLabel('Password', { exact: true }).fill('test-fixture')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.waitForURL('**/event')
   const message = page.getByRole('textbox', { name: 'Message', exact: true })
   const history = page.getByLabel('Message history')
   await history.getByText('See you there!').waitFor()
@@ -128,8 +139,22 @@ try {
   await page.reload()
   await history.getByText('A private response from Mia', { exact: true }).waitFor()
   await history.getByText('↪ Mia: I can bring the cooler.', { exact: true }).waitFor()
-  await page.getByText('Event plan · 1 open').click()
-  await page.getByText('Still open').waitFor()
+  await page.getByText('Date and time not decided yet').waitFor()
+  assert.equal(await page.getByText(/Event plan ·/).count(), 0)
+  assert.equal(await page.locator('html').getAttribute('data-dark'), '1')
+  const themeSwitch = page.getByRole('switch', { name: 'Dark mode' })
+  await themeSwitch.click()
+  assert.equal(await themeSwitch.getAttribute('aria-checked'), 'false')
+  await page.reload()
+  await page.getByText('Date and time not decided yet').waitFor()
+  assert.equal(await page.locator('html').getAttribute('data-dark'), '')
+  await themeSwitch.click()
+  data.setPlannedTime('Saturday, 6 PM')
+  await page.reload()
+  const details = page.getByLabel('Event details')
+  await details.getByText('Saturday, 6 PM').waitFor()
+  assert.equal(await details.getByText('Saturday, 6 PM').count(), 1)
+  assert.equal(await details.getByText('Date and time not decided yet').count(), 0)
   await page.getByRole('button', { name: /Round Table · Mia/ }).click()
   await history.locator('[data-message-id="3"]:focus').waitFor()
   await desktop.close()
@@ -137,7 +162,10 @@ try {
   const mobile = await browser.newContext({ ...devices['iPhone 13'] })
   const mobileData = await fixture(mobile)
   const phone = await mobile.newPage()
-  await phone.goto(web + '/event')
+  await phone.goto(web + '/')
+  await phone.getByRole('heading', { level: 1, name: 'Group chat for making plans' }).waitFor()
+  assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
+  await phone.getByRole('link', { name: 'Open Bubble', exact: true }).click()
   await phone.getByLabel('Message history').getByText('See you there!').waitFor()
   await phone.getByRole('button', { name: /Round Table$/ }).click()
   await phone.getByRole('button', { name: /Round Table · Mia/ }).click()

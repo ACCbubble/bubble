@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import './App.css'
 import { apiDelete, apiPost, apiGet } from './api'
 import { MessagesPage } from './pages/MessagesPage'
 import { PollsPage } from './pages/PollsPage'
-// SignInPage and SignUpPage are intentionally not rendered — routes redirect to /event
 import { TempUsernameAssignmentPage } from './pages/TempUsernameAssignment'
 import { MePage } from './pages/MePage'
 import { GroupsPage } from './pages/GroupsPage'
@@ -12,6 +11,7 @@ import { RoundTablePage } from './pages/RoundTablePage'
 import { EventPage } from './pages/EventPage'
 import { DemoSignupPage } from './pages/DemoSignupPage'
 import { DemoPage } from './pages/DemoPage'
+import { LandingPage } from './pages/LandingPage'
 
 interface Me { userId: number; name: string }
 
@@ -29,10 +29,12 @@ function Field({
   label, name, type = 'text', value, onChange, dark = false,
 }: { label: string; name: string; type?: string; value: string; onChange: (v: string) => void; dark?: boolean }) {
   const [focused, setFocused] = useState(false)
+  const fieldId = useId()
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <label style={{ fontSize: 11, fontWeight: 600, color: dark ? '#94a3b8' : '#6b7280' }}>{label}</label>
+      <label htmlFor={fieldId} style={{ fontSize: 11, fontWeight: 600, color: dark ? '#94a3b8' : '#6b7280' }}>{label}</label>
       <input
+        id={fieldId}
         type={type}
         name={name}
         value={value}
@@ -75,18 +77,11 @@ function Divider() {
 
 type Panel = null | 'me' | 'signin' | 'signup'
 
-function ProfileMenu() {
+function ProfileMenu({ dark }: { dark: boolean }) {
   const [open, setOpen] = useState(false)
   const [panel, setPanel] = useState<Panel>(null)
   const [me, setMe] = useState<Me | null>(null)
-  const [dark, setDark] = useState(() => document.documentElement.dataset.dark === '1')
   const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const obs = new MutationObserver(() => setDark(document.documentElement.dataset.dark === '1'))
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dark'] })
-    return () => obs.disconnect()
-  }, [])
 
   // Sign-in state
   const [siPhone, setSiPhone] = useState('')
@@ -127,7 +122,7 @@ function ProfileMenu() {
     try {
       await apiPost('/auth/login', { phone: siPhone, password: siPw })
       setSiPhone(''); setSiPw('')
-      loadMe(); setPanel('me')
+      window.location.assign('/event')
     } catch (err) {
       setSiErr(err instanceof Error ? err.message : 'Sign in failed')
     }
@@ -149,7 +144,7 @@ function ProfileMenu() {
 
   async function handleSignOut() {
     await apiDelete('/auth/logout').catch(() => {})
-    setMe(null); setPanel(null); setOpen(false)
+    window.location.assign('/')
   }
 
   const color = me ? avatarColor(me.userId) : '#94a3b8'
@@ -328,31 +323,89 @@ function ProfileMenu() {
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 
+function AccountPage({ create = false, dark }: { create?: boolean; dark: boolean }) {
+  const navigate = useNavigate()
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const action = create ? 'Create account' : 'Sign in'
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      if (create) {
+        await apiPost('/auth/register', { name: name.trim(), phone: phone.trim(), password })
+      }
+      await apiPost('/auth/login', { phone: phone.trim(), password })
+      navigate('/event', { replace: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `${action} failed`)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="account-card" aria-labelledby="account-heading">
+      <h1 id="account-heading">{action}</h1>
+      <p>{create ? 'Start planning with your group.' : 'Pick up where your group left off.'}</p>
+      <form onSubmit={submit}>
+        {create && <Field label="Name" name="name" value={name} onChange={setName} dark={dark} />}
+        <Field label="Phone" name="phone" type="tel" value={phone} onChange={setPhone} dark={dark} />
+        <Field label="Password" name="password" type="password" value={password} onChange={setPassword} dark={dark} />
+        {error && <p className="account-error" role="alert">{error}</p>}
+        <button type="submit" disabled={busy}>{busy ? 'Please wait…' : action}</button>
+      </form>
+      <p>{create ? 'Already have an account? ' : 'New to Bubble? '}
+        <Link to={create ? '/sign-in' : '/sign-up'}>{create ? 'Sign in' : 'Create an account'}</Link>
+      </p>
+    </section>
+  )
+}
+
 function AppInner() {
   const { pathname } = useLocation()
+  const [darkMode, setDarkMode] = useState(() => {
+    try { return localStorage.getItem('bubble_theme') !== 'light' } catch { return true }
+  })
+  useLayoutEffect(() => {
+    document.documentElement.dataset.dark = darkMode ? '1' : ''
+    try { localStorage.setItem('bubble_theme', darkMode ? 'dark' : 'light') } catch { /* theme still works */ }
+  }, [darkMode])
+  const toggleTheme = () => setDarkMode(value => !value)
   const isDemo = pathname === '/demo' || pathname === '/demosignup'
+  const isLanding = pathname === '/'
+  if (isLanding) return <LandingPage darkMode={darkMode} />
+  const isAccount = pathname === '/sign-in' || pathname === '/sign-up'
   return (
     <div className="app">
       {!isDemo && (
-        <header className="header">
-          <ProfileMenu />
+        <header className="header bubble-header">
+          <Link to="/" className="bubble-home">Bubble</Link>
+          {isAccount
+            ? <button type="button" className="bubble-mode-button" onClick={toggleTheme}>{darkMode ? 'Light mode' : 'Dark mode'}</button>
+            : <ProfileMenu dark={darkMode} />}
         </header>
       )}
       <main className={isDemo ? undefined : 'page'}>
         <Routes>
-            <Route path="/" element={<Navigate to="/event" replace />} />
-            <Route path="/sign-in" element={<Navigate to="/event" replace />} />
-            <Route path="/sign-up" element={<Navigate to="/event" replace />} />
+            <Route path="/sign-in" element={<AccountPage key="signin" dark={darkMode} />} />
+            <Route path="/sign-up" element={<AccountPage key="signup" dark={darkMode} create />} />
             <Route path="/temp-username" element={<TempUsernameAssignmentPage />} />
             <Route path="/groups" element={<GroupsPage />} />
             <Route path="/messages" element={<MessagesPage />} />
             <Route path="/polls" element={<PollsPage />} />
             <Route path="/me" element={<MePage />} />
             <Route path="/roundtable" element={<RoundTablePage />} />
-            <Route path="/event" element={<EventPage />} />
+            <Route path="/event" element={<EventPage darkMode={darkMode} onToggleTheme={toggleTheme} />} />
             <Route path="/demosignup" element={<DemoSignupPage />} />
-            <Route path="/demo" element={<DemoPage />} />
-          </Routes>
+            <Route path="/demo" element={<DemoPage darkMode={darkMode} />} />
+            <Route path="*" element={<section className="account-card"><h1>Page not found</h1><Link to="/">Back to Bubble</Link></section>} />
+        </Routes>
       </main>
     </div>
   )
