@@ -15,7 +15,8 @@ const buildMessage = (id, content, values = {}) => ({
   sender: riley, conversationId: 1, content, ...values,
 })
 
-async function fixture(context) {
+async function fixture(context, initialSession = false) {
+  let signedIn = initialSession
   const entries = [
     buildMessage(6, 'See you there!', { sender: mia }),
     buildMessage(4, 'Exact original text, not visible until expanded', {
@@ -41,8 +42,9 @@ async function fixture(context) {
     const json = (body, status = 200) => route.fulfill({ status, json: body, headers: cors })
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
     switch (pathname) {
-      case '/auth/login': return json({ ok: true })
-      case '/auth/me': return json({ userId: 1, name: riley.name })
+      case '/auth/login': signedIn = true; return json({ ok: true })
+      case '/auth/me': return signedIn ? json({ userId: 1, name: riley.name }) : json({ error: 'Not signed in' }, 401)
+      case '/auth/refresh': return json({ error: 'Not signed in' }, 401)
       case '/attributes': return json({ attributes: [] })
       case '/emoji-types': return json([])
       case '/groups': return json([group])
@@ -82,7 +84,7 @@ try {
   assert.equal(await page.locator('main').count(), 1)
   assert.equal(await page.locator('html').getAttribute('data-dark'), '1')
   assert.equal(await page.getByRole('link', { name: 'Try the demo' }).getAttribute('href'), '/demo')
-  await page.getByRole('link', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('link', { name: 'Continue', exact: true }).click()
   await page.getByLabel('Phone', { exact: true }).fill('5550100000')
   await page.getByLabel('Password', { exact: true }).fill('test-fixture')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
@@ -179,12 +181,12 @@ try {
   await desktop.close()
 
   const mobile = await browser.newContext({ ...devices['iPhone 13'] })
-  const mobileData = await fixture(mobile)
+  const mobileData = await fixture(mobile, true)
   const phone = await mobile.newPage()
   await phone.goto(web + '/')
   await phone.getByRole('heading', { level: 1, name: 'Group chat for making plans' }).waitFor()
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
-  await phone.getByRole('link', { name: 'Open Bubble', exact: true }).click()
+  await phone.getByRole('link', { name: 'Open Chats', exact: true }).click()
   await phone.getByLabel('Message history').getByText('See you there!').waitFor()
   const mobileOwnReply = phone.getByRole('button', { name: 'Reply to Riley: Right after the other message.', exact: true })
   assert.ok((await mobileOwnReply.boundingBox()).height >= 24, 'Subtle Reply should remain a usable touch target')
