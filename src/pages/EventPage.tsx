@@ -23,7 +23,7 @@ export interface Roundtable {
   promotedMessages?: { id: number; senderId: number; senderName: string; content: string }[]
 }
 export interface PollOption { id: number; optionText: string | null; voteCount: number; percentage: number; selectedByViewer: boolean }
-export interface Poll { id: number; question: string | null; options: PollOption[]; isActive: boolean; allowsMultiple: boolean; allowsSuggestions: boolean; totalVoters: number; viewerVoteOptionIds: number[] }
+export interface Poll { id: number; question: string | null; options: PollOption[]; isActive: boolean; allowsMultiple: boolean; allowsSuggestions: boolean; setupField?: string | null; totalVoters: number; viewerVoteOptionIds: number[] }
 export interface Message extends ChatMessage { poll?: Poll }
 interface PlannerItem { key: string; label: string; status: 'open' | 'resolved'; value: string | null }
 interface PlannerHint { openAtMessageId?: number | null; items?: PlannerItem[] }
@@ -120,7 +120,7 @@ export function DonutRing({ members, emojiMap, hoveredMember, hoveredEmoji, onHo
           {hov.emojis.flatMap(e =>
             e.topQuotes.slice(0, 1).map((q, qi) => (
               <div key={`${e.emojiId}-${qi}`} style={{ fontSize: 10.5, color: c.textSub, lineHeight: 1.4, marginBottom: 4 }}>
-                "{q}"
+                {q === 'Event Suggester' ? q : `“${q}”`}
               </div>
             ))
           ).slice(0, 2)}
@@ -141,7 +141,7 @@ export function DonutRing({ members, emojiMap, hoveredMember, hoveredEmoji, onHo
           </div>
           {e.topQuotes.slice(0, 4).map((q, qi) => (
             <div key={qi} style={{ fontSize: 10, color: c.textSub, lineHeight: 1.4, marginBottom: 3 }}>
-              "{q}"
+              {q === 'Event Suggester' ? q : `“${q}”`}
             </div>
           ))}
         </>
@@ -524,6 +524,7 @@ export function PollCard({ poll: initialPoll, meId, darkMode }: { poll: Poll; me
   const [voting, setVoting] = useState(false)
   const [suggestion, setSuggestion] = useState('')
   const [suggesting, setSuggesting] = useState(false)
+  const [pollError, setPollError] = useState('')
 
   // Sync when parent patches poll via WebSocket update
   useEffect(() => { setPoll(initialPoll) }, [initialPoll])
@@ -533,25 +534,27 @@ export function PollCard({ poll: initialPoll, meId, darkMode }: { poll: Poll; me
   const handleVote = async (optionId: number) => {
     if (!meId || !poll.isActive || voting) return
     setVoting(true)
+    setPollError('')
     try {
       const result = await apiPost<{ poll: Poll }>(`/polls/${poll.id}/votes`, { userId: meId, optionId })
       if (result.poll) setPoll(result.poll)
-    } catch { /* ignore */ }
+    } catch (err) { setPollError(err instanceof Error ? err.message : 'Vote could not be saved.') }
     setVoting(false)
   }
 
   const handleSuggest = async () => {
     if (!meId || !suggestion.trim() || suggesting) return
     setSuggesting(true)
+    setPollError('')
     try {
       const result = await apiPost<{ poll: Poll }>(`/polls/${poll.id}/suggestions`, {
         userId: meId,
-        optionText: suggestion.trim(),
+        optionText: poll.setupField === 'eventTime' ? new Date(suggestion).toISOString() : suggestion.trim(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       })
       if (result.poll) setPoll(result.poll)
       setSuggestion('')
-    } catch { /* ignore */ }
+    } catch (err) { setPollError(err instanceof Error ? err.message : 'Suggestion could not be saved.') }
     setSuggesting(false)
   }
 
@@ -595,7 +598,9 @@ export function PollCard({ poll: initialPoll, meId, darkMode }: { poll: Poll; me
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 padding: '7px 10px', fontSize: 13,
               }}>
-                <span style={{ fontWeight: selected ? 600 : 400, color: c.text }}>{opt.optionText}</span>
+                <span style={{ fontWeight: selected ? 600 : 400, color: c.text }}>{poll.setupField === 'eventTime' && opt.optionText && /^\d{4}-\d{2}-\d{2}T/.test(opt.optionText) && !Number.isNaN(Date.parse(opt.optionText))
+                    ? new Date(opt.optionText).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+                    : opt.optionText}</span>
                 <span style={{ fontSize: 11, color: c.textSub, whiteSpace: 'nowrap' }}>
                   {hasVoted ? `${opt.percentage}%` : opt.voteCount > 0 ? `${opt.voteCount}` : ''}
                 </span>
@@ -608,6 +613,8 @@ export function PollCard({ poll: initialPoll, meId, darkMode }: { poll: Poll; me
       {poll.allowsSuggestions && poll.isActive && meId && (
         <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
           <input
+            type={poll.setupField === 'eventTime' ? 'datetime-local' : 'text'}
+            aria-label={poll.setupField === 'eventTime' ? 'Suggest a date and time' : 'Suggest an option'}
             value={suggestion}
             onChange={e => setSuggestion(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleSuggest()}
@@ -619,6 +626,7 @@ export function PollCard({ poll: initialPoll, meId, darkMode }: { poll: Poll; me
             }}
           />
           <button
+            aria-label="Add suggestion"
             onClick={handleSuggest}
             disabled={suggesting || !suggestion.trim()}
             style={{
@@ -633,6 +641,7 @@ export function PollCard({ poll: initialPoll, meId, darkMode }: { poll: Poll; me
         </div>
       )}
 
+      {pollError && <p role="alert" style={{ fontSize: 12, color: c.text }}>{pollError}</p>}
       <p style={{ margin: '8px 0 0', fontSize: 11, color: c.textFaint }}>
         {poll.totalVoters} {poll.totalVoters === 1 ? 'vote' : 'votes'} · {poll.isActive ? 'open' : 'closed'}
         {poll.allowsSuggestions && ' · suggestions on'}
@@ -960,10 +969,15 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
         if (active && fetchAgain) { fetchAgain = false; void loadTimeline() }
       }
     }
-    const loadDetails = () => {
+    let roundtableRequest = 0
+    const loadRoundtable = () => {
+      const request = ++roundtableRequest
       apiGet<Roundtable>(`/roundtable?eventId=${eid}&viewerUserId=${me.userId}`).then(value => {
-        if (active) setRoundtable({ eventId: eid, value })
+        if (active && request === roundtableRequest) setRoundtable({ eventId: eid, value })
       }).catch(() => {})
+    }
+    const loadDetails = () => {
+      loadRoundtable()
       apiGet<Event>(`/events/${eid}`).then(updated => {
         if (!active) return
         setSelectedEvent(prev => prev?.id === eid ? updated : prev)
@@ -984,7 +998,10 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
     }
     function connect() {
       if (!active || !API_BASE) return
-      socket = new WebSocket(`${API_BASE.replace(/^http/, 'ws')}?eventId=${eid}`)
+      const endpoint = new URL(API_BASE, window.location.href)
+      endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:'
+      endpoint.searchParams.set('eventId', String(eid))
+      socket = new WebSocket(endpoint)
       socket.onopen = queueRefresh
       // A socket notification is only a refresh hint. The authorized REST timeline
       // is the sole source for content, user-specific collapse state, and poll votes.
@@ -1005,7 +1022,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
     refreshEvent()
     connect()
     const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') void loadTimeline()
+      if (document.visibilityState === 'visible') { void loadTimeline(); loadDetails() }
     }, 5000)
     const loadOnFocus = () => { if (document.visibilityState === 'visible') queueRefresh() }
     document.addEventListener('visibilitychange', loadOnFocus)
@@ -1426,8 +1443,9 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
               </p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <label style={{ fontSize: 13, fontWeight: 600, color: c.textSub }}>Event name</label>
+              <label htmlFor="event-name" style={{ fontSize: 13, fontWeight: 600, color: c.textSub }}>Event name</label>
               <input
+                id="event-name"
                 value={suggestName}
                 onChange={e => setSuggestName(e.target.value)}
                 placeholder="e.g. Park Hangout Saturday"
@@ -1438,8 +1456,9 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
               />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <label style={{ fontSize: 13, fontWeight: 600, color: c.textSub }}>Initial message</label>
+              <label htmlFor="event-opening" style={{ fontSize: 13, fontWeight: 600, color: c.textSub }}>Initial message</label>
               <textarea
+                id="event-opening"
                 value={suggestMsg}
                 onChange={e => setSuggestMsg(e.target.value)}
                 placeholder="e.g. Hey everyone! Who's down for a park hangout this Saturday at 3pm?"
