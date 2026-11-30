@@ -37,8 +37,6 @@
 .bubble-landing__nav { min-height: 68px; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .bubble-landing__brand { font-size: 1.125rem; font-weight: 700; letter-spacing: -.02em; display: inline-flex; align-items: center; gap: .625rem; }
 .bubble-landing__brand svg { color: var(--landing-accent); flex-shrink: 0; }
-.bubble-landing .bubble-landing__nav-link { display: inline-block; padding-block: .625rem; font-size: .9375rem; color: var(--landing-accent); font-weight: 600; }
-.bubble-landing__nav-link:hover { text-decoration: underline; }
 .bubble-landing__intro { display: grid; grid-template-columns: 1.1fr .9fr; gap: clamp(1.75rem, 7vw, 6rem); align-items: center; padding-block: clamp(3.5rem, 9vw, 7rem); }
 .bubble-landing__copy h1 { color: var(--landing-text); font-size: clamp(2.65rem, 5.8vw, 4.1rem); line-height: 1.02; letter-spacing: -.055em; margin: 0; max-width: 12ch; font-weight: 730; }
 .bubble-landing__copy p { color: var(--landing-muted); max-width: 36ch; font-size: clamp(1rem, 2vw, 1.2rem); margin: 1.25rem 0 1.65rem; }
@@ -71,3 +69,24 @@
   .bubble-landing__example { max-width: 28rem; }
   .bubble-landing__features ul { grid-template-columns: 1fr; gap: 1rem; }
 }
+
+.bubble-landing__session { color: var(--landing-muted); font-size: .875rem; }
+.bubble-landing__registration {
+  max-width: 35rem; padding: 1.25rem clamp(1rem, 4vw, 1.75rem); margin: 0 0 2rem;
+  border: 1px solid var(--landing-border); border-radius: 14px; background: var(--landing-panel);
+  scroll-margin-top: 1rem;
+}
+.bubble-landing__registration h2 { margin: 0 0 1rem; font-size: 1.375rem; }
+.bubble-landing__registration form, .bubble-landing__registration label { display: grid; gap: .375rem; }
+.bubble-landing__registration form { gap: .875rem; }
+.bubble-landing__registration input {
+  width: 100%; min-height: 44px; padding: .5rem .75rem; border-radius: 8px;
+  border: 1px solid var(--landing-border); background: var(--landing-bg); color: var(--landing-text);
+  font: inherit; box-sizing: border-box;
+}
+.bubble-landing__registration button { justify-self: start; cursor: pointer; }
+.bubble-landing__registration button:disabled { opacity: .65; cursor: progress; }
+.bubble-landing__registration :is(button, input):focus-visible { outline: 2px solid var(--landing-accent); outline-offset: 3px; }
+.bubble-landing__registration p { margin-block: 1rem 0; color: var(--landing-muted); }
+.bubble-landing__registration form p { margin: 0; }
+.bubble-landing__registration p a { color: var(--landing-accent); text-decoration: underline; }

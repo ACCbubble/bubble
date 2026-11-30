@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import './App.css'
 import { apiDelete, apiPost, apiGet } from './api'
 import { MessagesPage } from './pages/MessagesPage'
@@ -9,7 +9,6 @@ import { MePage } from './pages/MePage'
 import { GroupsPage } from './pages/GroupsPage'
 import { RoundTablePage } from './pages/RoundTablePage'
 import { EventPage } from './pages/EventPage'
-import { DemoSignupPage } from './pages/DemoSignupPage'
 import { DemoPage } from './pages/DemoPage'
 import { LandingPage } from './pages/LandingPage'
 
@@ -75,7 +74,7 @@ function Divider() {
 
 // ─── Profile dropdown ─────────────────────────────────────────────────────────
 
-type Panel = null | 'me' | 'signin' | 'signup'
+type Panel = null | 'me' | 'signin'
 
 function ProfileMenu({ dark }: { dark: boolean }) {
   const [open, setOpen] = useState(false)
@@ -88,14 +87,6 @@ function ProfileMenu({ dark }: { dark: boolean }) {
   const [siPw, setSiPw] = useState('')
   const [siErr, setSiErr] = useState('')
   const [siLoading, setSiLoading] = useState(false)
-
-  // Sign-up state
-  const [suName, setSuName] = useState('')
-  const [suPhone, setSuPhone] = useState('')
-  const [suPw, setSuPw] = useState('')
-  const [suErr, setSuErr] = useState('')
-  const [suLoading, setSuLoading] = useState(false)
-  const [suDone, setSuDone] = useState(false)
 
   function loadMe() {
     apiGet<Me>('/auth/me').then(setMe).catch(() => setMe(null))
@@ -127,19 +118,6 @@ function ProfileMenu({ dark }: { dark: boolean }) {
       setSiErr(err instanceof Error ? err.message : 'Sign in failed')
     }
     setSiLoading(false)
-  }
-
-  async function handleSignUp(e: React.FormEvent) {
-    e.preventDefault(); setSuErr(''); setSuLoading(true)
-    try {
-      await apiPost('/auth/register', { name: suName, phone: suPhone, password: suPw })
-      setSuName(''); setSuPhone(''); setSuPw('')
-      setSuDone(true)
-      setTimeout(() => { setSuDone(false); setPanel('signin') }, 1200)
-    } catch (err) {
-      setSuErr(err instanceof Error ? err.message : 'Sign up failed')
-    }
-    setSuLoading(false)
   }
 
   async function handleSignOut() {
@@ -174,7 +152,7 @@ function ProfileMenu({ dark }: { dark: boolean }) {
     <div ref={ref} style={{ position: 'relative' }}>
 
       {/* Avatar button */}
-      <button
+      <button type="button" aria-label="Account menu" aria-expanded={open}
         onClick={() => { setOpen(o => !o); setPanel(null) }}
         style={{
           width: 32, height: 32, borderRadius: '50%',
@@ -290,30 +268,6 @@ function ProfileMenu({ dark }: { dark: boolean }) {
             </div>
           )}
 
-          <Divider />
-
-          {/* ── Sign up panel ── */}
-          <button style={menuItemStyle(panel === 'signup')} onClick={() => toggle('signup')}
-            onMouseEnter={e => { if (panel !== 'signup') (e.currentTarget as HTMLElement).style.background = dd.muted }}
-            onMouseLeave={e => { if (panel !== 'signup') (e.currentTarget as HTMLElement).style.background = 'transparent' }}>
-            <span>Sign up</span>
-            <span style={{ fontSize: 9, color: dd.sub }}>{panel === 'signup' ? '▲' : '▼'}</span>
-          </button>
-
-          {panel === 'signup' && (
-            <div style={{ padding: '12px 14px', background: dd.muted, borderTop: `1px solid ${dd.mutedBorder}` }}>
-              {suDone
-                ? <p style={{ margin: 0, fontSize: 12, color: '#10b981', fontWeight: 600, textAlign: 'center' }}>Account created!</p>
-                : <form onSubmit={handleSignUp} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <Field label="Name" name="name" value={suName} onChange={setSuName} dark={dark} />
-                    <Field label="Phone" name="phone" type="tel" value={suPhone} onChange={setSuPhone} dark={dark} />
-                    <Field label="Password" name="password" type="password" value={suPw} onChange={setSuPw} dark={dark} />
-                    {suErr && <p style={{ margin: 0, fontSize: 11, color: '#ef4444' }}>{suErr}</p>}
-                    <SubmitBtn label="Create account" loading={suLoading} />
-                  </form>
-              }
-            </div>
-          )}
 
         </div>
       )}
@@ -323,14 +277,13 @@ function ProfileMenu({ dark }: { dark: boolean }) {
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 
-function AccountPage({ create = false, dark }: { create?: boolean; dark: boolean }) {
+function AccountPage({ dark }: { dark: boolean }) {
   const navigate = useNavigate()
-  const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const action = create ? 'Create account' : 'Sign in'
+  const action = 'Sign in'
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -338,9 +291,6 @@ function AccountPage({ create = false, dark }: { create?: boolean; dark: boolean
     setBusy(true)
     setError('')
     try {
-      if (create) {
-        await apiPost('/auth/register', { name: name.trim(), phone: phone.trim(), password })
-      }
       await apiPost('/auth/login', { phone: phone.trim(), password })
       navigate('/event', { replace: true })
     } catch (err) {
@@ -352,17 +302,14 @@ function AccountPage({ create = false, dark }: { create?: boolean; dark: boolean
   return (
     <section className="account-card" aria-labelledby="account-heading">
       <h1 id="account-heading">{action}</h1>
-      <p>{create ? 'Start planning with your group.' : 'Pick up where your group left off.'}</p>
+      <p>Pick up where your group left off.</p>
       <form onSubmit={submit}>
-        {create && <Field label="Name" name="name" value={name} onChange={setName} dark={dark} />}
         <Field label="Phone" name="phone" type="tel" value={phone} onChange={setPhone} dark={dark} />
         <Field label="Password" name="password" type="password" value={password} onChange={setPassword} dark={dark} />
         {error && <p className="account-error" role="alert">{error}</p>}
         <button type="submit" disabled={busy}>{busy ? 'Please wait…' : action}</button>
       </form>
-      <p>{create ? 'Already have an account? ' : 'New to Bubble? '}
-        <Link to={create ? '/sign-in' : '/sign-up'}>{create ? 'Sign in' : 'Create an account'}</Link>
-      </p>
+      <p><Link to="/">Back to Bubble</Link></p>
     </section>
   )
 }
@@ -377,10 +324,12 @@ function AppInner() {
     try { localStorage.setItem('bubble_theme', darkMode ? 'dark' : 'light') } catch { /* theme still works */ }
   }, [darkMode])
   const toggleTheme = () => setDarkMode(value => !value)
-  const isDemo = pathname === '/demo' || pathname === '/demosignup'
+  const isDemo = pathname === '/demo'
+  if (pathname === '/sign-up') return <Navigate to="/#create-account" replace />
+  if (pathname === '/demosignup') return <Navigate to="/?join=demo#create-account" replace />
   const isLanding = pathname === '/'
   if (isLanding) return <LandingPage darkMode={darkMode} />
-  const isAccount = pathname === '/sign-in' || pathname === '/sign-up'
+  const isAccount = pathname === '/sign-in'
   return (
     <div className="app">
       {!isDemo && (
@@ -394,7 +343,6 @@ function AppInner() {
       <main className={isDemo ? undefined : 'page'}>
         <Routes>
             <Route path="/sign-in" element={<AccountPage key="signin" dark={darkMode} />} />
-            <Route path="/sign-up" element={<AccountPage key="signup" dark={darkMode} create />} />
             <Route path="/temp-username" element={<TempUsernameAssignmentPage />} />
             <Route path="/groups" element={<GroupsPage />} />
             <Route path="/messages" element={<MessagesPage />} />
@@ -402,7 +350,6 @@ function AppInner() {
             <Route path="/me" element={<MePage />} />
             <Route path="/roundtable" element={<RoundTablePage />} />
             <Route path="/event" element={<EventPage darkMode={darkMode} onToggleTheme={toggleTheme} />} />
-            <Route path="/demosignup" element={<DemoSignupPage />} />
             <Route path="/demo" element={<DemoPage darkMode={darkMode} />} />
             <Route path="*" element={<section className="account-card"><h1>Page not found</h1><Link to="/">Back to Bubble</Link></section>} />
         </Routes>
