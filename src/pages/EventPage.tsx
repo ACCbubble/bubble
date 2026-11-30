@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { apiGet, apiPost } from '../api'
-import { canReply, chronological, peerForPrivateMessage, replyParent, visibleTo, type ChatMessage } from '../lib/replies'
+import { canReply, chatSpacing, chronological, peerForPrivateMessage, replyParent, visibleTo, type ChatMessage } from '../lib/replies'
 import { useGroupPeople } from '../lib/useGroupPeople'
 import { ChatComposer } from '../components/ChatComposer'
 import { ChatEntry } from '../components/ChatEntry'
@@ -656,10 +656,12 @@ export interface MessageItemProps {
   msg: Message
   meId: number | null
   compact?: boolean
+  continued?: boolean
+  showTime?: boolean
   darkMode: boolean
 }
 
-export function MessageItem({ msg, meId, compact = false, darkMode }: MessageItemProps) {
+export function MessageItem({ msg, meId, compact = false, continued = false, showTime = true, darkMode }: MessageItemProps) {
   const c = th(darkMode)
   const isMe = msg.sender.id === meId
   const color = memberColor(msg.sender.id)
@@ -690,22 +692,22 @@ export function MessageItem({ msg, meId, compact = false, darkMode }: MessageIte
         }}>
           {msg.content}
         </div>
-        <span style={{ fontSize: 10, color: c.textFaint, marginRight: 4 }}>{time}</span>
+        {showTime && <span style={{ fontSize: 10, color: c.textFaint, marginRight: 4 }}>{time}</span>}
       </div>
     )
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
-      {!compact && (
+      {!compact && !continued && (
         <span style={{ fontSize: 11, fontWeight: 600, color, marginLeft: compact ? 0 : 40 }}>
           {msg.sender.name}
         </span>
       )}
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
         {!compact && (
-          <div style={{
-            flexShrink: 0, width: 28, height: 28, borderRadius: '50%',
+          <div aria-hidden="true" style={{
+            flexShrink: 0, width: 28, height: 28, borderRadius: '50%', visibility: continued ? 'hidden' : undefined,
             background: color, display: 'flex', alignItems: 'center', justifyContent: 'center',
             color: 'white', fontSize: 11, fontWeight: 700,
           }}>
@@ -723,7 +725,7 @@ export function MessageItem({ msg, meId, compact = false, darkMode }: MessageIte
           {msg.content}
         </div>
       </div>
-      <span style={{ fontSize: 10, color: c.textFaint, marginLeft: compact ? 0 : 40 }}>{time}</span>
+      {showTime && <span style={{ fontSize: 10, color: c.textFaint, marginLeft: compact ? 0 : 40 }}>{time}</span>}
     </div>
   )
 }
@@ -1504,7 +1506,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
 
             <div
               key={eventId}
-              className="chat-surface"
+              className="chat-surface chat-history"
               ref={messagesContainerRef}
               aria-label="Message history"
               onScroll={event => {
@@ -1512,7 +1514,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
                 pinnedScrollTop.current = el.scrollTop
                 closeToBottom.current = el.scrollHeight - el.clientHeight - el.scrollTop < 80
               }}
-              style={{ flex: 1, overflowY: 'auto', padding: '12px 20px', display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0, position: 'relative' }}
+              style={{ flex: 1, overflowY: 'auto', padding: '12px 20px', display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative' }}
             >
               {!eventId
                 ? <p style={{ fontSize: 13, color: c.textSub, textAlign: 'center', marginTop: 32 }}>
@@ -1523,13 +1525,17 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
                   : !timelineReady ? <p role="status">Loading messages…</p>
                   : displayMessages.length === 0
                     ? <p style={{ fontSize: 13, color: c.textSub, textAlign: 'center', marginTop: 32 }}>No messages yet</p>
-                    : displayMessages.map(msg => (
-                        <ChatEntry key={msg.id} message={msg} parent={replyParent(msg, replyIndex)} viewerId={me?.userId}
-                          people={membersResult?.people ?? []}
+                    : displayMessages.map((msg, index) => {
+                        const { continued, timeBreak } = chatSpacing(msg, displayMessages[index - 1])
+                        const next = displayMessages[index + 1]
+                        const nextContinues = next ? chatSpacing(next, msg).continued : false
+                        return <ChatEntry key={msg.id} message={msg} parent={replyParent(msg, replyIndex)} viewerId={me?.userId}
+                          people={membersResult?.people ?? []} timeBreak={timeBreak} showTime={!msg.isAutoPoll && !nextContinues}
                           onReply={me && canReply(msg) && !sending ? () => selectReply(msg) : undefined}>
-                          <MessageItem msg={msg} meId={me?.userId ?? null} darkMode={darkMode} />
+                          <MessageItem msg={msg} meId={me?.userId ?? null} darkMode={darkMode}
+                            continued={continued} showTime={Boolean(msg.isAutoPoll)} />
                         </ChatEntry>
-                      ))
+                      })
               }
             </div>
             <div className="chat-surface">
