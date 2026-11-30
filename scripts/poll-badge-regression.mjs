@@ -84,7 +84,7 @@ try {
   await emojiBadge.first().hover()
   await page.getByText('“bring the cooler”',{exact:true}).first().waitFor()
   await send("I can't make it tonight.")
-  await eventually(async () => (await round()).members?.[0]?.emojis.some(b => b.topQuotes.includes("I can't make it")))
+  await eventually(async () => (await round()).members?.[0]?.emojis.some(b => b.topQuotes.includes("I can't make it tonight.")))
   const auth = await (await context.request.get(api+'/auth/me')).json()
   const timePoll = (await polls()).find(p=>p.setupField==='eventTime')
   assert.equal((await stranger.request.get(api+'/polls/'+timePoll.id+'/results')).status(),403)
@@ -94,6 +94,24 @@ try {
   assert.ok(polished.ok(), await polished.text())
   const complete = await polished.json()
   assert.equal((await (await context.request.get(api+'/events/'+complete.id+'/polls')).json()).length,0)
+  await page.getByRole('button', {name:'+ New', exact:true}).click()
+  await page.getByLabel('Event name',{exact:true}).fill('Round Table recovery')
+  await page.getByLabel('Initial message',{exact:true}).fill("Let's meet up.")
+  const queuedRecovery = page.waitForResponse(r => r.url()===api+'/groups/'+group.id+'/events' && r.request().method()==='POST')
+  await page.getByRole('button', {name:'Create Event', exact:true}).click()
+  const recovery = await (await queuedRecovery).json()
+  await history.getByText("Let's meet up.", {exact:true}).waitFor()
+  // Reproduce the production chat exactly; the test backend returns a provider 401.
+  for (const message of ['Im not going','Im bringiing food','im bringing steak and water','im bringing food','im bringing my dog']) {
+    await send(message)
+  }
+  const codes = await (await context.request.get(api+'/emoji-types')).json()
+  await eventually(async () => {
+    const member = (await (await context.request.get(api+'/roundtable?eventId='+recovery.id)).json()).members?.find(member => member.name === 'Riley')
+    const names = (member?.emojis ?? []).map(badge => codes.find(type => type.id === badge.emojiId)?.name)
+    return JSON.stringify(names.sort()) === JSON.stringify(['bringing_drinks','bringing_food','bringing_pet','not_coming'])
+  })
+  for (const emoji of ['❌','🍕','🥤','🐶']) await page.locator('svg text').getByText(emoji, {exact:true}).waitFor()
   assert.deepEqual(clientErrors, [])
   console.log('Browser passed: login, event setup, vote & timeline, open/choice polls, neutral questions, badges, no quotes, model fallback and poll access.')
 } finally {
