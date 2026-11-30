@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict'
 import { chromium, devices } from 'playwright-core'
 
-const web = 'http://127.0.0.1:5173'
-const api = 'http://127.0.0.1:3001'
+const web = process.env.BUBBLE_TEST_WEB ?? 'http://127.0.0.1:5173'
+const api = process.env.BUBBLE_TEST_API ?? 'http://127.0.0.1:3001'
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true })
 const event = { id: 5, groupId: 3, name: 'Saturday picnic', location: null, eventTime: null, description: null }
 const group = { id: 3, name: 'Picnic crew' }
@@ -23,11 +23,14 @@ async function fixture(context) {
     }),
     buildMessage(2, 'Are we meeting at the park?'),
     buildMessage(3, 'I can bring the cooler.', { sender: mia }),
+    buildMessage(7, 'Right after the other message.'),
+    buildMessage(8, 'Another quick message.'),
+    buildMessage(9, 'I’m back after a break.', { createdAt: new Date(2026, 0, 1, 12, 8).toISOString() }),
   ]
   const sends = []
   let disablePrivate = false
   let plannedTime = null
-  await context.routeWebSocket(url => url.host === '127.0.0.1:3001', socket => {
+  await context.routeWebSocket(url => url.host === new URL(api).host, socket => {
     socket.send(JSON.stringify({ type: 'context_updated' }))
   })
   await context.route(url => url.origin === api, async route => {
@@ -88,7 +91,23 @@ try {
   const history = page.getByLabel('Message history')
   await history.getByText('See you there!').waitFor()
   assert.equal(await page.getByText('For You Filter').count(), 0)
-  assert.deepEqual(await history.locator('article').evaluateAll(rows => rows.map(row => row.dataset.messageId)), ['2', '3', '4', '6'])
+  assert.deepEqual(await history.locator('article').evaluateAll(rows => rows.map(row => row.dataset.messageId)), ['2', '3', '4', '6', '7', '8', '9'])
+  const firstOwn = history.locator('[data-message-id="7"]')
+  const secondOwn = history.locator('[data-message-id="8"]')
+  const laterOwn = history.locator('[data-message-id="9"]')
+  const ownReply = firstOwn.getByRole('button', { name: 'Reply to Riley: Right after the other message.', exact: true })
+  const ownText = firstOwn.getByText('Right after the other message.', { exact: true })
+  const [firstBounds, secondBounds, laterBounds, actionBounds, bubbleBounds] =
+    await Promise.all([firstOwn, secondOwn, laterOwn, ownReply, ownText].map(node => node.boundingBox()))
+  assert.ok(actionBounds.y >= bubbleBounds.y + bubbleBounds.height - 1, 'Reply should sit below its message bubble')
+  assert.ok(Math.abs(actionBounds.x + actionBounds.width - bubbleBounds.x - bubbleBounds.width) <= 5, 'Own Reply and bubble should be right-aligned')
+  assert.ok(secondBounds.y - firstBounds.y - firstBounds.height <= 5, 'Nearby messages should be compact')
+  assert.ok(laterBounds.y - secondBounds.y - secondBounds.height >= 15, 'The timeline should add space after a long pause')
+  assert.equal(await firstOwn.locator('time').count(), 0, 'Do not repeat the time between nearby same-sender messages')
+  assert.equal(await secondOwn.locator('time').count(), 1)
+  await ownReply.focus()
+  await ownReply.press('Enter')
+  await page.getByRole('button', { name: 'Cancel reply' }).click()
   const collapse = history.getByRole('button', { name: 'Mia: Quick note about snacks' })
   assert.equal(await collapse.getAttribute('aria-expanded'), 'false')
   assert.equal(await history.getByText('Exact original text, not visible until expanded').count(), 0)
@@ -167,6 +186,10 @@ try {
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
   await phone.getByRole('link', { name: 'Open Bubble', exact: true }).click()
   await phone.getByLabel('Message history').getByText('See you there!').waitFor()
+  const mobileOwnReply = phone.getByRole('button', { name: 'Reply to Riley: Right after the other message.', exact: true })
+  assert.ok((await mobileOwnReply.boundingBox()).height >= 24, 'Subtle Reply should remain a usable touch target')
+  await mobileOwnReply.tap()
+  await phone.getByRole('button', { name: 'Cancel reply' }).tap()
   await phone.getByRole('button', { name: /Round Table$/ }).click()
   await phone.getByRole('button', { name: /Round Table · Mia/ }).click()
   await phone.getByLabel('Message history').locator('[data-message-id="3"]:focus').waitFor()
@@ -185,7 +208,7 @@ try {
   await phone.getByRole('combobox', { name: 'Group' }).selectOption('3')
   await phone.getByRole('button', { name: 'Mia: Quick note about snacks' }).waitFor()
   await mobile.close()
-  console.log('Chat UX passed at desktop and mobile: chronology, accessible collapse, reply cancel/send/reload, audience, private delivery/404, and layout.')
+  console.log('Chat UX passed at desktop and mobile: chronology, accessible collapse, reply cancel/send/reload, audience, private delivery/404, compact spacing, and Reply placement.')
 } finally {
   await browser.close()
 }

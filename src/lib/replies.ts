@@ -46,3 +46,20 @@ export function replySummary(message?: ChatMessage) {
   const preview = message.isAutoPoll ? 'Poll' : message.hidden ? collapsedText(message) : message.content.replace(/\s+/g, ' ').trim()
   return `${message.sender.name}: ${preview.slice(0, 120)}${preview.length > 120 ? '…' : ''}`
 }
+
+// Keep visual grouping separate from server conversation/reply routing.
+const MESSAGE_GROUP_MS = 2 * 60_000
+const MESSAGE_BREAK_MS = 5 * 60_000
+
+export function chatSpacing(message: ChatMessage, previous?: ChatMessage) {
+  if (!previous) return { continued: false, timeBreak: false }
+  const elapsed = Date.parse(message.createdAt) - Date.parse(previous.createdAt)
+  return {
+    continued: elapsed >= 0 && elapsed < MESSAGE_GROUP_MS && message.sender.id === previous.sender.id &&
+      (message.recipientId ?? null) === (previous.recipientId ?? null) &&
+      (message.conversationId ?? null) === (previous.conversationId ?? null) &&
+      message.replyToId == null && previous.replyToId == null &&
+      !message.hidden && !previous.hidden && !message.isAutoPoll && !previous.isAutoPoll,
+    timeBreak: elapsed >= MESSAGE_BREAK_MS,
+  }
+}
