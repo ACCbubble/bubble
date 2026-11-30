@@ -84,3 +84,14 @@ export async function apiDelete<T>(path: string): Promise<T> {
 
   return (await res.json()) as T
 }
+
+// The public landing page probes and refreshes quietly; it must not redirect
+// signed-out visitors away from account creation.
+export async function getLandingSession(signal: AbortSignal): Promise<boolean> {
+  const me = () => fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include', signal })
+  const initial = await me()
+  if (initial.ok) return true
+  if (initial.status !== 401) return false
+  const refresh = await fetch(`${API_BASE_URL}/auth/refresh`, { method: 'POST', credentials: 'include', signal })
+  return refresh.ok && (await me()).ok
+}
