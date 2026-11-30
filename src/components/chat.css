@@ -1,0 +1,71 @@
+.chat-surface {
+  --chat-text: #172033;
+  --chat-sub: #526179;
+  --chat-border: #cbd5e1;
+  --chat-muted: #f1f5f9;
+  --chat-accent: #1e40af;
+  --chat-private: #eef2ff;
+  color: var(--chat-text);
+  min-width: 0;
+}
+[data-dark="1"] .chat-surface {
+  --chat-text: #f8fafc;
+  --chat-sub: #c5d1e2;
+  --chat-border: #475569;
+  --chat-muted: #26354a;
+  --chat-accent: #a5c6ff;
+  --chat-private: #273366;
+}
+.chat-entry { flex-shrink: 0; min-width: 0; overflow-wrap: anywhere; }
+.chat-audience { display: inline-block; margin: 0 0 4px 8px; padding: 3px 8px; border-radius: 8px; background: var(--chat-private); color: var(--chat-text); font-size: 12px; font-weight: 650; }
+.chat-quote { color: var(--chat-sub); font-size: 12px; margin: 0 0 4px 8px; border-left: 2px solid var(--chat-border); padding-left: 8px; overflow-wrap: anywhere; }
+.chat-collapsed, .chat-action, .chat-mention, .chat-send, .chat-pick { cursor: pointer; }
+.chat-collapsed {
+  text-align: left; padding: 8px 12px; min-height: 36px; color: var(--chat-sub);
+  background: var(--chat-muted); border: 1px solid var(--chat-border); border-radius: 10px;
+  font-size: 13px; max-width: 100%; overflow-wrap: anywhere;
+}
+.chat-action {
+  padding: 5px 9px; min-height: 32px; border: none; background: transparent; color: var(--chat-accent); font-size: 12px;
+}
+.chat-action:hover, .chat-pick:hover { text-decoration: underline; }
+.chat-composer { margin: 0; flex-shrink: 0; position: relative; padding: 8px 12px; border-top: 1px solid var(--chat-border); }
+.chat-composer-controls { display: flex; align-items: center; gap: 7px; }
+.chat-input {
+  flex: 1; min-width: 0; padding: 9px 10px; min-height: 40px; border-radius: 10px;
+  font-size: 16px; color: var(--chat-text); background: var(--chat-muted); border: 1px solid var(--chat-border);
+}
+.chat-send, .chat-mention {
+  border-radius: 10px; min-height: 40px; padding: 7px 10px; flex-shrink: 0;
+  font-size: 13px; font-weight: 650; border: 1px solid var(--chat-border);
+}
+.chat-mention { background: var(--chat-muted); color: var(--chat-text); }
+.chat-send { background: #1e40af; color: #fff; }
+.chat-send:disabled, .chat-mention:disabled { opacity: .58; cursor: not-allowed; }
+.chat-composer-status {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2px 8px;
+  color: var(--chat-sub); border-radius: 8px; margin-bottom: 5px; padding: 2px 6px;
+  font-size: 12px; overflow-wrap: anywhere;
+}
+.chat-composer-status.private { background: var(--chat-private); color: var(--chat-text); }
+.chat-picker {
+  position: absolute; bottom: calc(100% + 4px); left: 12px; right: 12px; z-index: 10;
+  background: var(--chat-muted); border: 1px solid var(--chat-border); border-radius: 12px;
+  box-shadow: 0 6px 20px #0002; padding: 7px; max-height: 48vh; overflow: auto;
+}
+.chat-picker .chat-input { width: 100%; }
+.chat-picker-list { margin: 3px 0; padding: 0; list-style: none; }
+.chat-pick { display: block; width: 100%; min-height: 42px; text-align: left; padding: 6px 10px; border: none; border-radius: 8px; color: var(--chat-text); background: transparent; }
+.chat-error { color: #b42318; margin: 3px 0 5px; font-size: 13px; }
+[data-dark="1"] .chat-error { color: #fda29b; }
+.chat-surface :is(button, input):focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; }
+.chat-entry:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; border-radius: 6px; }
+.chat-spotlight, .chat-plan {
+  margin-top: 5px; font-size: 12px; border-radius: 10px; border: 1px solid var(--chat-border);
+  padding: 6px 9px; width: 100%; color: var(--chat-text); background: var(--chat-muted);
+}
+.chat-spotlight { display: grid; gap: 2px; text-align: left; cursor: pointer; }
+.chat-spotlight span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chat-plan summary { cursor: pointer; font-weight: 650; }
+.chat-plan ul { overflow: auto; max-height: min(22dvh, 105px); padding-left: 18px; margin: 4px 0 0; }
+.chat-plan li { padding: 2px 0; overflow-wrap: anywhere; }
