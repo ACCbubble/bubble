@@ -1,0 +1,23 @@
+.bubble-try__main { padding-block: 2.5rem; }
+.bubble-try__main h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); margin: 0 0 .5rem; line-height: 1.15; letter-spacing: -.04em; font-weight: 700; }
+.bubble-try__note { color: var(--landing-muted); max-width: 65ch; margin: .5rem 0 1.5rem; }
+.bubble-try__note:last-child { margin-top: 1.5rem; }
+.bubble-try__note a { color: var(--landing-accent); text-decoration: underline; }
+.bubble-try__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.bubble-try__grid h2 { margin: 0; }
+.bubble-try__grid h3 { margin: 0 0 .65rem; font-size: .95rem; font-weight: 650; }
+.bubble-try__actions { border-top: 1px solid var(--landing-border); padding: 1rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.bubble-try__actions h3 { width: 100%; }
+.bubble-try button { cursor: pointer; font-family: inherit; }
+.bubble-try button:disabled { opacity: .5; cursor: default; }
+.bubble-try button:focus-visible { outline: 2px solid var(--landing-accent); outline-offset: 3px; }
+.bubble-try__planner { padding: 1rem; display: grid; gap: 1.5rem; }
+.bubble-try__options { display: flex; flex-wrap: wrap; gap: .5rem; }
+.bubble-try__checklist { padding: 0; margin: 0; list-style: none; display: grid; gap: .6rem; }
+.bubble-try__checklist label { display: flex; align-items: center; gap: .6rem; cursor: pointer; }
+.bubble-try__checklist input { accent-color: var(--landing-primary); width: 18px; height: 18px; }
+.bubble-try__checklist input:checked + span { text-decoration: line-through; color: var(--landing-muted); }
+@media (max-width: 680px) {
+ .bubble-try__grid { grid-template-columns: 1fr; }
+ .bubble-try__main { padding-block: 1.5rem; }
+}
