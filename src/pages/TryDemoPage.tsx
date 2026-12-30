@@ -5,7 +5,7 @@ import './landing.css'
 
 let starting: Promise<void> | undefined
 function startGuest() {
-  return starting ??= apiPost<{ groupId: number; eventId: number }>('/auth/guest', {}).then(result => {
+  return starting ??= apiPost<{ groupId: number; eventId: number }>('/auth/guest', { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }).then(result => {
     localStorage.setItem('bubble_groupId', String(result.groupId))
     localStorage.setItem('bubble_eventId', String(result.eventId))
     window.location.replace('/event')
