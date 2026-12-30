@@ -9,7 +9,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL as string
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface Me { userId: number; name: string }
+interface Me { userId: number; name: string; guest?: boolean }
 interface Group { id: number; name: string }
 export interface Event {
   id: number; groupId: number; name: string
@@ -1186,7 +1186,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
         </div>
 
         {/* Invite button with panel */}
-        {selectedGroup && (
+        {selectedGroup && !me?.guest && (
           <div className="event-invite-anchor" ref={inviteRef} style={{ position: 'relative' }}>
             <button
               type="button"
@@ -1409,7 +1409,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
           <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', padding: isSmall ? '14px 12px' : '28px 32px', gap: 20 }}>
 
             {/* ── New Group ── */}
-            <div style={{ borderRadius: 14, border: `1px solid ${c.border}`, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {!me?.guest && <div style={{ borderRadius: 14, border: `1px solid ${c.border}`, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
               <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: c.text }}>New Group</h3>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input
@@ -1436,7 +1436,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
               </div>
               {newGroupError && <p style={{ margin: 0, fontSize: 12, color: '#ef4444' }}>{newGroupError}</p>}
               {!me && <p style={{ margin: 0, fontSize: 12, color: c.textFaint }}>Sign in to create a group.</p>}
-            </div>
+            </div>}
 
             <div style={{ height: 1, background: c.border }} />
 

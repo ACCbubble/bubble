@@ -1,8 +1,8 @@
 # Bubble
 
-[Live app](https://bubble-chat.up.railway.app/) · [Guest preview](https://bubble-chat.up.railway.app/try) · [Backend](https://github.com/ACCbubble/bubble-backend)
+[Live app](https://bubble-chat.up.railway.app/) · [Try demo](https://bubble-chat.up.railway.app/try) · [Backend](https://github.com/ACCbubble/bubble-backend)
 
-Bubble is a group chat that helps friends plan events without losing decisions in the conversation. The guest preview needs no account and uses sample messages.
+Bubble is a group chat that helps friends plan events without losing decisions in the conversation. Try the full app in a private, pre-seeded chat with a temporary account.
 
 - Group and event chats, message replies and private messages
 - Polls, RSVP tracking and a shared event checklist
