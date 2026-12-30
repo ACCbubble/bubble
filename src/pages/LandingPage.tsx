@@ -48,7 +48,7 @@ export function LandingPage({ darkMode = true }: { darkMode?: boolean }) {
                   ? <a className="bubble-landing__button bubble-landing__button--primary" href="#create-account">Create account</a>
                   : <span role="status" className="bubble-landing__session">Checking your session…</span>}
               {signedIn !== true && <Link className="bubble-landing__button" to="/sign-in">Continue</Link>}
-              <Link className="bubble-landing__button" to="/demo">Try the demo</Link>
+              <Link className="bubble-landing__button" to="/try">Try the demo</Link>
             </div>
           </div>
 

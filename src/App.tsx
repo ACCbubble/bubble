@@ -10,6 +10,7 @@ import { GroupsPage } from './pages/GroupsPage'
 import { RoundTablePage } from './pages/RoundTablePage'
 import { EventPage } from './pages/EventPage'
 import { DemoPage } from './pages/DemoPage'
+import { TryDemoPage } from './pages/TryDemoPage'
 import { DemoSignupPage } from './pages/DemoSignupPage'
 import { LandingPage } from './pages/LandingPage'
 
@@ -325,6 +326,7 @@ function AppInner() {
     try { localStorage.setItem('bubble_theme', darkMode ? 'dark' : 'light') } catch { /* theme still works */ }
   }, [darkMode])
   const toggleTheme = () => setDarkMode(value => !value)
+  if (pathname === '/try') return <TryDemoPage darkMode={darkMode} />
   const isDemo = pathname === '/demo'
   if (pathname === '/sign-up') return <Navigate to="/#create-account" replace />
   if (pathname === '/demosignup') return <DemoSignupPage darkMode={darkMode} />
