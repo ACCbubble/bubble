@@ -117,13 +117,11 @@ export function DonutRing({ members, emojiMap, hoveredMember, hoveredEmoji, onHo
           <div style={{ fontWeight: 700, fontSize: 19, color: memberColor(hov.userId), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', marginBottom: 8 }}>
             {hov.name}
           </div>
-          {hov.emojis.flatMap(e =>
-            e.topQuotes.slice(0, 1).map((q, qi) => (
-              <div key={`${e.emojiId}-${qi}`} className="ring-center-quote" style={{ fontSize: 16, color: c.textSub, lineHeight: 1.3, marginBottom: 6 }}>
-                {q === 'Event Suggester' ? q : `“${q}”`}
-              </div>
-            ))
-          ).slice(0, 2)}
+          {[...new Set(hov.emojis.flatMap(e => e.topQuotes.slice(0, 1)))].slice(0, 2).map(q => (
+            <div key={q} className="ring-center-quote" style={{ fontSize: 16, color: c.textSub, lineHeight: 1.3, marginBottom: 6 }}>
+              {q === 'Event Suggester' ? q : `“${q}”`}
+            </div>
+          ))}
         </>
       )
     }
@@ -139,7 +137,7 @@ export function DonutRing({ members, emojiMap, hoveredMember, hoveredEmoji, onHo
           <div style={{ fontWeight: 700, fontSize: 19, color: memberColor(m.userId), marginBottom: 8 }}>
             {et.emoji} {m.name}
           </div>
-          {e.topQuotes.slice(0, 2).map((q, qi) => (
+          {[...new Set(e.topQuotes)].slice(0, 2).map((q, qi) => (
             <div key={qi} className="ring-center-quote" style={{ fontSize: 16, color: c.textSub, lineHeight: 1.3, marginBottom: 6 }}>
               {q === 'Event Suggester' ? q : `“${q}”`}
             </div>
@@ -522,6 +520,9 @@ export function PollCard({ poll: initialPoll, meId, darkMode, onPollChange }: { 
   useEffect(() => { setPoll(initialPoll) }, [initialPoll])
 
   const hasVoted = meId !== null && poll.viewerVoteOptionIds.length > 0
+  const options = poll.setupField === 'eventTime'
+    ? [...poll.options].sort((a, b) => (Date.parse(a.optionText ?? '') || 0) - (Date.parse(b.optionText ?? '') || 0))
+    : poll.options
 
   const handleVote = async (optionId: number) => {
     if (!meId || !poll.isActive || voting) return
@@ -565,7 +566,7 @@ export function PollCard({ poll: initialPoll, meId, darkMode, onPollChange }: { 
         {poll.question}
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-        {poll.options.map(opt => {
+        {options.map(opt => {
           const selected = poll.viewerVoteOptionIds.includes(opt.id)
           return (
             <div
