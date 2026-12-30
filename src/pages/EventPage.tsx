@@ -104,7 +104,7 @@ export function DonutRing({ members, emojiMap, hoveredMember, hoveredEmoji, onHo
   const EMOJI_R = (INNER + OUTER) / 2
 
   let centerContent: React.ReactNode = (
-    <div style={{ fontSize: 11, color: c.textFaint, textAlign: 'center' }}>
+    <div style={{ fontSize: 17, color: c.textSub, textAlign: 'center' }}>
       {members.length === 0 ? 'No members yet' : 'hover a member'}
     </div>
   )
@@ -114,12 +114,12 @@ export function DonutRing({ members, emojiMap, hoveredMember, hoveredEmoji, onHo
     if (hov) {
       centerContent = (
         <>
-          <div style={{ fontWeight: 700, fontSize: 13, color: memberColor(hov.userId), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', marginBottom: 6 }}>
+          <div style={{ fontWeight: 700, fontSize: 19, color: memberColor(hov.userId), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', marginBottom: 8 }}>
             {hov.name}
           </div>
           {hov.emojis.flatMap(e =>
             e.topQuotes.slice(0, 1).map((q, qi) => (
-              <div key={`${e.emojiId}-${qi}`} style={{ fontSize: 10.5, color: c.textSub, lineHeight: 1.4, marginBottom: 4 }}>
+              <div key={`${e.emojiId}-${qi}`} className="ring-center-quote" style={{ fontSize: 16, color: c.textSub, lineHeight: 1.3, marginBottom: 6 }}>
                 {q === 'Event Suggester' ? q : `“${q}”`}
               </div>
             ))
@@ -136,11 +136,11 @@ export function DonutRing({ members, emojiMap, hoveredMember, hoveredEmoji, onHo
     if (m && e && et) {
       centerContent = (
         <>
-          <div style={{ fontWeight: 700, fontSize: 13, color: memberColor(m.userId), marginBottom: 4 }}>
+          <div style={{ fontWeight: 700, fontSize: 19, color: memberColor(m.userId), marginBottom: 8 }}>
             {et.emoji} {m.name}
           </div>
-          {e.topQuotes.slice(0, 4).map((q, qi) => (
-            <div key={qi} style={{ fontSize: 10, color: c.textSub, lineHeight: 1.4, marginBottom: 3 }}>
+          {e.topQuotes.slice(0, 2).map((q, qi) => (
+            <div key={qi} className="ring-center-quote" style={{ fontSize: 16, color: c.textSub, lineHeight: 1.3, marginBottom: 6 }}>
               {q === 'Event Suggester' ? q : `“${q}”`}
             </div>
           ))}
@@ -300,22 +300,14 @@ export function DonutRing({ members, emojiMap, hoveredMember, hoveredEmoji, onHo
             </g>
           )
         })}
+        {/* Keep the text in the same coordinate system as the ring. The inscribed
+            square stays inside the hole when the SVG is letterboxed or scaled. */}
+        <foreignObject x={CX - 90} y={CY - 90} width={180} height={180} pointerEvents="none">
+          <div className="ring-center-content">
+            {centerContent}
+          </div>
+        </foreignObject>
       </svg>
-
-      <div
-        className="absolute pointer-events-none flex flex-col items-center justify-center text-center"
-        style={{
-          top: '50%', left: '50%',
-          transform: 'translate(-50%, -50%)',
-          width: `${((INNER - 6) * 2 / SVG_SIZE) * 100}%`,
-          height: `${((INNER - 6) * 2 / SVG_SIZE) * 100}%`,
-          borderRadius: '50%',
-          padding: '2.5%',
-          overflow: 'hidden',
-        }}
-      >
-        {centerContent}
-      </div>
     </div>
   )
 }
@@ -518,7 +510,7 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 
 // ─── Poll Card ────────────────────────────────────────────────────────────────
 
-export function PollCard({ poll: initialPoll, meId, darkMode }: { poll: Poll; meId: number | null; darkMode: boolean }) {
+export function PollCard({ poll: initialPoll, meId, darkMode, onPollChange }: { poll: Poll; meId: number | null; darkMode: boolean; onPollChange?: () => void }) {
   const c = th(darkMode)
   const [poll, setPoll] = useState(initialPoll)
   const [voting, setVoting] = useState(false)
@@ -538,6 +530,7 @@ export function PollCard({ poll: initialPoll, meId, darkMode }: { poll: Poll; me
     try {
       const result = await apiPost<{ poll: Poll }>(`/polls/${poll.id}/votes`, { userId: meId, optionId })
       if (result.poll) setPoll(result.poll)
+      onPollChange?.()
     } catch (err) { setPollError(err instanceof Error ? err.message : 'Vote could not be saved.') }
     setVoting(false)
   }
@@ -553,6 +546,7 @@ export function PollCard({ poll: initialPoll, meId, darkMode }: { poll: Poll; me
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       })
       if (result.poll) setPoll(result.poll)
+      onPollChange?.()
       setSuggestion('')
     } catch (err) { setPollError(err instanceof Error ? err.message : 'Suggestion could not be saved.') }
     setSuggesting(false)
@@ -658,10 +652,11 @@ export interface MessageItemProps {
   compact?: boolean
   continued?: boolean
   showTime?: boolean
+  onPollChange?: () => void
   darkMode: boolean
 }
 
-export function MessageItem({ msg, meId, compact = false, continued = false, showTime = true, darkMode }: MessageItemProps) {
+export function MessageItem({ msg, meId, compact = false, continued = false, showTime = true, darkMode, onPollChange }: MessageItemProps) {
   const c = th(darkMode)
   const isMe = msg.sender.id === meId
   const color = memberColor(msg.sender.id)
@@ -673,7 +668,7 @@ export function MessageItem({ msg, meId, compact = false, continued = false, sho
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, marginLeft: 36 }}>
         <span style={{ fontSize: 11, fontWeight: 600, color: c.textFaint }}>Poll</span>
-        <PollCard poll={msg.poll} meId={meId} darkMode={darkMode} />
+        <PollCard poll={msg.poll} meId={meId} darkMode={darkMode} onPollChange={onPollChange} />
         <span style={{ fontSize: 10, color: c.textFaint }}>{time}</span>
       </div>
     )
@@ -1024,7 +1019,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
     refreshEvent()
     connect()
     const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') { void loadTimeline(); loadDetails() }
+      if (document.visibilityState === 'visible') refreshEvent()
     }, 5000)
     const loadOnFocus = () => { if (document.visibilityState === 'visible') queueRefresh() }
     document.addEventListener('visibilitychange', loadOnFocus)
@@ -1535,7 +1530,7 @@ export function EventPage({ darkMode, onToggleTheme }: { darkMode: boolean; onTo
                           people={membersResult?.people ?? []} timeBreak={timeBreak} showTime={!msg.isAutoPoll && !nextContinues}
                           onReply={me && canReply(msg) && !sending ? () => selectReply(msg) : undefined}>
                           <MessageItem msg={msg} meId={me?.userId ?? null} darkMode={darkMode}
-                            continued={continued} showTime={Boolean(msg.isAutoPoll)} />
+                            continued={continued} showTime={Boolean(msg.isAutoPoll)} onPollChange={() => refreshTimelineRef.current()} />
                         </ChatEntry>
                       })
               }
