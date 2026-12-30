@@ -326,8 +326,8 @@ function AppInner() {
     try { localStorage.setItem('bubble_theme', darkMode ? 'dark' : 'light') } catch { /* theme still works */ }
   }, [darkMode])
   const toggleTheme = () => setDarkMode(value => !value)
-  if (pathname === '/try') return <TryDemoPage darkMode={darkMode} />
-  const isDemo = pathname === '/demo'
+  if (pathname === '/try' || pathname === '/demo') return <TryDemoPage darkMode={darkMode} />
+  const isDemo = pathname === '/public-demo'
   if (pathname === '/sign-up') return <Navigate to="/#create-account" replace />
   if (pathname === '/demosignup') return <DemoSignupPage darkMode={darkMode} />
   if (pathname === '/' && new URLSearchParams(search).get('join') === 'demo') return <Navigate to="/demosignup" replace />
@@ -354,7 +354,7 @@ function AppInner() {
             <Route path="/me" element={<MePage />} />
             <Route path="/roundtable" element={<RoundTablePage />} />
             <Route path="/event" element={<EventPage darkMode={darkMode} onToggleTheme={toggleTheme} />} />
-            <Route path="/demo" element={<DemoPage darkMode={darkMode} />} />
+            <Route path="/public-demo" element={<DemoPage darkMode={darkMode} />} />
             <Route path="*" element={<section className="account-card"><h1>Page not found</h1><Link to="/">Back to Bubble</Link></section>} />
         </Routes>
       </main>
